@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  diffListSelection,
   formatLanguageName,
   planAutoGroups,
   validateListName,
@@ -89,5 +90,42 @@ describe('planAutoGroups', () => {
       { name: 'Hindi', kind: 'auto_language', titleIds: [12] },
       { name: 'Other', kind: 'auto_language', titleIds: [13] },
     ]);
+  });
+});
+
+describe('diffListSelection', () => {
+  it('handles add only', () => {
+    expect(diffListSelection(['a'], ['a', 'b', 'c'])).toEqual({
+      toAdd: ['b', 'c'],
+      toRemove: [],
+    });
+  });
+
+  it('handles remove only', () => {
+    expect(diffListSelection(['a', 'b'], ['a'])).toEqual({
+      toAdd: [],
+      toRemove: ['b'],
+    });
+  });
+
+  it('handles both add and remove', () => {
+    expect(diffListSelection(['a', 'b'], ['b', 'c'])).toEqual({
+      toAdd: ['c'],
+      toRemove: ['a'],
+    });
+  });
+
+  it('handles no change', () => {
+    expect(diffListSelection(['a', 'b'], ['b', 'a'])).toEqual({
+      toAdd: [],
+      toRemove: [],
+    });
+  });
+
+  it('handles a newly staged list alongside existing lists', () => {
+    expect(diffListSelection(['a'], ['a', 'staged:1'])).toEqual({
+      toAdd: ['staged:1'],
+      toRemove: [],
+    });
   });
 });

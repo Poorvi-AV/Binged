@@ -22,6 +22,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { Toast, useToast } from '../components/ui/Toast';
 import {
   isValidTitleType,
+  useCachedTitle,
   useEnsureTitle,
   useMovieDetails,
   useSeriesDetails,
@@ -122,7 +123,11 @@ export function TitleDetailPage() {
     validType && validId
   );
   const myLogKeys = useMyLogKeys();
-  const localTitleId = ensureTitleMutation.data?.id ?? myLogQuery.data?.title_id;
+  const cachedTitleQuery = useCachedTitle(validType ? type : 'movie', parsedId);
+  const localTitleId =
+    cachedTitleQuery.data?.id ??
+    ensureTitleMutation.data?.id ??
+    myLogQuery.data?.title_id;
   const myCollectionsQuery = useMyCollections(validType ? type : 'movie');
   const listsContainingQuery = useListsContaining(localTitleId);
 
@@ -338,8 +343,18 @@ export function TitleDetailPage() {
                 )}
               </Button>
               <Button variant="secondary" onClick={() => setAddToListOpen(true)}>
-                <ListPlus className="h-4 w-4" aria-hidden="true" />
-                Add to list
+                {containingLists.length > 0 ? (
+                  <>
+                    <Check className="h-4 w-4 text-teal" aria-hidden="true" />
+                    In {containingLists.length}{' '}
+                    {containingLists.length === 1 ? 'list' : 'lists'}
+                  </>
+                ) : (
+                  <>
+                    <ListPlus className="h-4 w-4" aria-hidden="true" />
+                    Add to list
+                  </>
+                )}
               </Button>
               {trailerUrl ? (
                 <a
@@ -471,7 +486,7 @@ export function TitleDetailPage() {
         onClose={() => setAddToListOpen(false)}
         titleInput={titleInsert}
         localTitleId={localTitleId}
-        onErrorToast={(msg) => showToast(msg)}
+        onSuccessToast={(msg) => showToast(msg)}
       />
 
       <Toast message={toastMessage} />

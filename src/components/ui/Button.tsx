@@ -5,6 +5,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   isLoading?: boolean;
+  loadingLabel?: string;
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ const variantClasses: Record<ButtonVariant, string> = {
 export function Button({
   variant = 'primary',
   isLoading = false,
+  loadingLabel = 'Working...',
   disabled,
   className = '',
   children,
@@ -33,7 +35,7 @@ export function Button({
       className={`inline-flex items-center justify-center gap-2 rounded-btn h-11 md:h-10 min-w-[44px] px-4 font-sans text-sm font-medium transition-opacity duration-150 ease-out disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses[variant]} ${className}`}
       {...props}
     >
-      {isLoading ? 'Working...' : children}
+      {isLoading ? loadingLabel : children}
     </button>
   );
 }

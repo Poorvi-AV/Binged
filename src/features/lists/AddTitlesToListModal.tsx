@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Film, Plus, Search as SearchIcon } from 'lucide-react';
+import { Check, Film, Loader2, Plus, Search as SearchIcon } from 'lucide-react';
 import { ErrorState } from '../../components/ui/ErrorState';
 import { ResponsiveModal } from '../../components/ui/ResponsiveModal';
 import { Skeleton } from '../../components/ui/Skeleton';
@@ -10,8 +10,7 @@ import {
   parseReleaseYear,
 } from '../../lib/titleMapper';
 import { getMovieDetails, getSeriesDetails, tmdbImage } from '../../lib/tmdb';
-import { useSearchMovies, useSearchSeries } from '../discovery/hooks';
-import { ensureTitle } from '../../lib/titles';
+import { useEnsureTitle, useSearchMovies, useSearchSeries } from '../discovery/hooks';
 import { useAddCollectionItem } from './hooks';
 
 interface AddTitlesToListModalProps {
@@ -20,7 +19,7 @@ interface AddTitlesToListModalProps {
   collectionId: string;
   type: TitleType;
   existingTmdbIds: Set<number>;
-  onErrorToast: (message: string) => void;
+  onErrorToast?: (message: string) => void;
 }
 
 export function AddTitlesToListModal({
@@ -29,21 +28,23 @@ export function AddTitlesToListModal({
   collectionId,
   type,
   existingTmdbIds,
-  onErrorToast,
 }: AddTitlesToListModalProps) {
   const [rawQuery, setRawQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [addingId, setAddingId] = useState<number | null>(null);
+  const [pendingIds, setPendingIds] = useState<Set<number>>(new Set());
   const [addedLocalIds, setAddedLocalIds] = useState<Set<number>>(new Set());
+  const [rowErrors, setRowErrors] = useState<Map<number, string>>(new Map());
 
+  const ensureTitleMutation = useEnsureTitle();
   const addMutation = useAddCollectionItem();
 
   useEffect(() => {
     if (!open) {
       setRawQuery('');
       setDebouncedQuery('');
+      setPendingIds(new Set());
       setAddedLocalIds(new Set());
-      return;
+      setRowErrors(new Map());
     }
   }, [open]);
 
@@ -59,14 +60,21 @@ export function AddTitlesToListModal({
   const activeSearch = type === 'movie' ? movieSearch : seriesSearch;
 
   const handleAdd = async (tmdbId: number) => {
-    if (addingId !== null) return;
-    setAddingId(tmdbId);
+    if (pendingIds.has(tmdbId)) return;
+
+    setPendingIds((prev) => new Set(prev).add(tmdbId));
+    setRowErrors((prev) => {
+      const next = new Map(prev);
+      next.delete(tmdbId);
+      return next;
+    });
+
     try {
       const titleInput =
         type === 'movie'
           ? mapMovieDetailsToTitle(await getMovieDetails(tmdbId))
           : mapSeriesDetailsToTitle(await getSeriesDetails(tmdbId));
-      const row = await ensureTitle(titleInput);
+      const row = await ensureTitleMutation.mutateAsync(titleInput);
       await addMutation.mutateAsync({
         collectionId,
         titleId: row.id,
@@ -74,9 +82,14 @@ export function AddTitlesToListModal({
       });
       setAddedLocalIds((prev) => new Set(prev).add(tmdbId));
     } catch (err) {
-      onErrorToast(err instanceof Error ? err.message : 'Failed to add title.');
+      const msg = err instanceof Error ? err.message : 'Failed to add title.';
+      setRowErrors((prev) => new Map(prev).set(tmdbId, msg));
     } finally {
-      setAddingId(null);
+      setPendingIds((prev) => {
+        const next = new Set(prev);
+        next.delete(tmdbId);
+        return next;
+      });
     }
   };
 
@@ -146,17 +159,13 @@ export function AddTitlesToListModal({
             {results.map((item) => {
               const isAdded =
                 existingTmdbIds.has(item.id) || addedLocalIds.has(item.id);
-              const isBusy = addingId === item.id;
+              const isBusy = pendingIds.has(item.id);
+              const rowError = rowErrors.get(item.id);
               const posterUrl = tmdbImage(item.posterPath, 'w185');
 
               return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    disabled={isAdded || isBusy}
-                    onClick={() => void handleAdd(item.id)}
-                    className="flex min-h-[56px] w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors duration-150 ease-out hover:bg-surface disabled:opacity-75"
-                  >
+                <li key={item.id} className="px-3 py-2">
+                  <div className="flex min-h-[48px] items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
                       <div className="h-12 w-8 shrink-0 overflow-hidden rounded-poster border border-border bg-surface">
                         {posterUrl ? (
@@ -181,20 +190,52 @@ export function AddTitlesToListModal({
                       </div>
                     </div>
 
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-btn border ${
-                        isAdded
-                          ? 'border-teal bg-surface text-teal'
-                          : 'border-border bg-surface text-text'
-                      }`}
-                    >
-                      {isAdded ? (
+                    {isAdded ? (
+                      <span
+                        aria-label="Added"
+                        className="inline-flex h-9 items-center gap-1 rounded-btn border border-teal bg-surface px-2.5 text-xs font-medium text-teal"
+                      >
                         <Check className="h-4 w-4" aria-hidden="true" />
-                      ) : (
-                        <Plus className="h-4 w-4" aria-hidden="true" />
-                      )}
-                    </span>
-                  </button>
+                        Added
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        aria-label={`Add ${item.name}`}
+                        onClick={() => void handleAdd(item.id)}
+                        className="flex h-9 min-w-[36px] shrink-0 items-center justify-center gap-1.5 rounded-btn border border-border bg-surface px-2.5 text-xs font-medium text-text transition-colors duration-150 ease-out hover:border-teal hover:text-teal disabled:opacity-60"
+                      >
+                        {isBusy ? (
+                          <>
+                            <Loader2
+                              className="h-4 w-4 animate-spin"
+                              aria-hidden="true"
+                            />
+                            <span>Adding...</span>
+                          </>
+                        ) : (
+                          <Plus className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    )}
+                  </div>
+
+                  {rowError ? (
+                    <div
+                      role="alert"
+                      className="mt-2 flex items-center justify-between gap-2 rounded-btn border border-pink bg-surface px-2.5 py-1.5 text-xs text-pink"
+                    >
+                      <span>{rowError}</span>
+                      <button
+                        type="button"
+                        onClick={() => void handleAdd(item.id)}
+                        className="font-medium text-text hover:text-teal"
+                      >
+                        Retry
+                      </button>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

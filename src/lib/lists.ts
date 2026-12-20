@@ -110,3 +110,28 @@ export function planAutoGroups(
       return a.name.localeCompare(b.name);
     });
 }
+
+export function diffListSelection(
+  initialIds: Iterable<string>,
+  selectedIds: Iterable<string>
+): { toAdd: string[]; toRemove: string[] } {
+  const initialSet = new Set(initialIds);
+  const selectedSet = new Set(selectedIds);
+
+  const toAdd: string[] = [];
+  for (const id of selectedSet) {
+    if (!initialSet.has(id)) {
+      toAdd.push(id);
+    }
+  }
+
+  const toRemove: string[] = [];
+  for (const id of initialSet) {
+    if (!selectedSet.has(id)) {
+      toRemove.push(id);
+    }
+  }
+
+  return { toAdd, toRemove };
+}
+

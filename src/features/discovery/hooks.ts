@@ -1,5 +1,5 @@
-import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
-import type { TitleType } from '../../lib/database.types';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { Title, TitleType } from '../../lib/database.types';
 import { ensureTitle } from '../../lib/titles';
 import type { TitleInsert } from '../../lib/titleMapper';
 import {
@@ -73,8 +73,25 @@ export function useSeriesDetails(tmdbId: number, enabled: boolean) {
 }
 
 export function useEnsureTitle() {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: (titleInput: TitleInsert) => ensureTitle(titleInput),
+    onSuccess: (row) => {
+      queryClient.setQueryData<Title>(
+        ['localTitle', row.type, row.tmdb_id],
+        row
+      );
+    },
+  });
+}
+
+export function useCachedTitle(type: TitleType, tmdbId: number) {
+  return useQuery<Title | null>({
+    queryKey: ['localTitle', type, tmdbId],
+    queryFn: () => null,
+    enabled: false,
+    staleTime: Number.POSITIVE_INFINITY,
   });
 }
 

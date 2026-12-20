@@ -209,6 +209,20 @@ export async function deleteCollection(collectionId: string): Promise<void> {
   }
 }
 
+function mapItemWriteError(error: { code?: string; message: string }): Error {
+  if (error.message.includes('Title type does not match list type')) {
+    return new Error('Movies and series cannot be mixed in the same list.');
+  }
+  if (
+    error.code === '42501' ||
+    error.message.toLowerCase().includes('row-level security') ||
+    error.message.toLowerCase().includes('permission')
+  ) {
+    return new Error('You do not have permission to edit this list.');
+  }
+  return new Error(error.message);
+}
+
 export async function addCollectionItem(params: {
   collectionId: string;
   titleId: number;
@@ -225,10 +239,7 @@ export async function addCollectionItem(params: {
   );
 
   if (error) {
-    if (error.message.includes('Title type does not match list type')) {
-      throw new Error('Movies and series cannot be mixed in the same list.');
-    }
-    throw error;
+    throw mapItemWriteError(error);
   }
 }
 
@@ -243,7 +254,7 @@ export async function removeCollectionItem(params: {
     .eq('title_id', params.titleId);
 
   if (error) {
-    throw error;
+    throw mapItemWriteError(error);
   }
 }
 
