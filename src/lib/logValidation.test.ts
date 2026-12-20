@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { getLocalTodayString, validateLogInput } from './logValidation';
+
+describe('getLocalTodayString', () => {
+  it('formats local year, month, and day as YYYY-MM-DD', () => {
+    const localDate = new Date(2026, 0, 5, 0, 30, 0);
+    expect(getLocalTodayString(localDate)).toBe('2026-01-05');
+  });
+});
+
+describe('validateLogInput', () => {
+  it('accepts a valid movie log', () => {
+    const result = validateLogInput(
+      {
+        rating: 4.5,
+        watchedOn: '2026-12-20',
+        review: 'Great cinematography.',
+        episodesWatched: null,
+      },
+      { type: 'movie', episodeCount: null, today: '2026-12-20' }
+    );
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual({});
+  });
+
+  it('rejects a future watched date', () => {
+    const result = validateLogInput(
+      {
+        rating: null,
+        watchedOn: '2026-12-21',
+        review: '',
+        episodesWatched: null,
+      },
+      { type: 'movie', episodeCount: null, today: '2026-12-20' }
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.watchedOn).toBe('Watched date cannot be in the future.');
+  });
+
+  it('rejects invalid rating steps', () => {
+    const result = validateLogInput(
+      {
+        rating: 3.3,
+        watchedOn: '2026-12-20',
+        review: '',
+        episodesWatched: null,
+      },
+      { type: 'movie', episodeCount: null, today: '2026-12-20' }
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.rating).toBeDefined();
+  });
+
+  it('rejects reviews over 500 characters', () => {
+    const result = validateLogInput(
+      {
+        rating: 4,
+        watchedOn: '2026-12-20',
+        review: 'a'.repeat(501),
+        episodesWatched: null,
+      },
+      { type: 'movie', episodeCount: null, today: '2026-12-20' }
+    );
+    expect(result.valid).toBe(false);
+    expect(result.errors.review).toBeDefined();
+  });
+
+  it('validates series episode range against episodeCount', () => {
+    const tooHigh = validateLogInput(
+      {
+        rating: 4,
+        watchedOn: '2026-12-20',
+        review: '',
+        episodesWatched: 11,
+      },
+      { type: 'series', episodeCount: 10, today: '2026-12-20' }
+    );
+    expect(tooHigh.valid).toBe(false);
+    expect(tooHigh.errors.episodesWatched).toBe('Cannot exceed 10 total episodes.');
+
+    const negative = validateLogInput(
+      {
+        rating: 4,
+        watchedOn: '2026-12-20',
+        review: '',
+        episodesWatched: -1,
+      },
+      { type: 'series', episodeCount: 10, today: '2026-12-20' }
+    );
+    expect(negative.valid).toBe(false);
+    expect(negative.errors.episodesWatched).toBe('Episodes watched must be 0 or more.');
+  });
+});

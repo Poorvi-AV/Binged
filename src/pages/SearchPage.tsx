@@ -15,6 +15,7 @@ import {
   useTrendingMovies,
   useTrendingSeries,
 } from '../features/discovery/hooks';
+import { useMyLogKeys } from '../features/logging/hooks';
 import type { TitleType } from '../lib/database.types';
 import { parseReleaseYear } from '../lib/titleMapper';
 
@@ -114,6 +115,7 @@ export function SearchPage() {
   const trendingSeries = useTrendingSeries();
   const movieSearch = useSearchMovies(urlType === 'movie' ? activeQuery : '');
   const seriesSearch = useSearchSeries(urlType === 'series' ? activeQuery : '');
+  const myLogKeys = useMyLogKeys();
 
   const activeSearch = urlType === 'movie' ? movieSearch : seriesSearch;
 
@@ -185,21 +187,26 @@ export function SearchPage() {
               />
             ) : (
               <HorizontalRail ariaLabel="Trending movies">
-                {trendingMovies.data?.results.map((movie) => (
-                  <div
-                    key={movie.id}
-                    className="w-32 shrink-0 snap-start sm:w-40"
-                  >
-                    <PosterCard
-                      tmdbId={movie.id}
-                      type="movie"
-                      title={movie.title}
-                      posterPath={movie.poster_path}
-                      releaseYear={parseReleaseYear(movie.release_date)}
-                      rating={movie.vote_average}
-                    />
-                  </div>
-                ))}
+                {trendingMovies.data?.results.map((movie) => {
+                  const key = `movie:${movie.id}`;
+                  return (
+                    <div
+                      key={movie.id}
+                      className="w-32 shrink-0 snap-start sm:w-40"
+                    >
+                      <PosterCard
+                        tmdbId={movie.id}
+                        type="movie"
+                        title={movie.title}
+                        posterPath={movie.poster_path}
+                        releaseYear={parseReleaseYear(movie.release_date)}
+                        rating={movie.vote_average}
+                        watched={myLogKeys.has(key)}
+                        userRating={myLogKeys.get(key)}
+                      />
+                    </div>
+                  );
+                })}
               </HorizontalRail>
             )}
           </section>
@@ -215,21 +222,26 @@ export function SearchPage() {
               />
             ) : (
               <HorizontalRail ariaLabel="Trending series">
-                {trendingSeries.data?.results.map((series) => (
-                  <div
-                    key={series.id}
-                    className="w-32 shrink-0 snap-start sm:w-40"
-                  >
-                    <PosterCard
-                      tmdbId={series.id}
-                      type="series"
-                      title={series.name}
-                      posterPath={series.poster_path}
-                      releaseYear={parseReleaseYear(series.first_air_date)}
-                      rating={series.vote_average}
-                    />
-                  </div>
-                ))}
+                {trendingSeries.data?.results.map((series) => {
+                  const key = `series:${series.id}`;
+                  return (
+                    <div
+                      key={series.id}
+                      className="w-32 shrink-0 snap-start sm:w-40"
+                    >
+                      <PosterCard
+                        tmdbId={series.id}
+                        type="series"
+                        title={series.name}
+                        posterPath={series.poster_path}
+                        releaseYear={parseReleaseYear(series.first_air_date)}
+                        rating={series.vote_average}
+                        watched={myLogKeys.has(key)}
+                        userRating={myLogKeys.get(key)}
+                      />
+                    </div>
+                  );
+                })}
               </HorizontalRail>
             )}
           </section>
@@ -267,28 +279,38 @@ export function SearchPage() {
             <div className="space-y-8">
               <div className="grid grid-cols-3 gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                 {urlType === 'movie'
-                  ? movieItems.map((movie) => (
-                      <PosterCard
-                        key={movie.id}
-                        tmdbId={movie.id}
-                        type="movie"
-                        title={movie.title}
-                        posterPath={movie.poster_path}
-                        releaseYear={parseReleaseYear(movie.release_date)}
-                        rating={movie.vote_average}
-                      />
-                    ))
-                  : seriesItems.map((series) => (
-                      <PosterCard
-                        key={series.id}
-                        tmdbId={series.id}
-                        type="series"
-                        title={series.name}
-                        posterPath={series.poster_path}
-                        releaseYear={parseReleaseYear(series.first_air_date)}
-                        rating={series.vote_average}
-                      />
-                    ))}
+                  ? movieItems.map((movie) => {
+                      const key = `movie:${movie.id}`;
+                      return (
+                        <PosterCard
+                          key={movie.id}
+                          tmdbId={movie.id}
+                          type="movie"
+                          title={movie.title}
+                          posterPath={movie.poster_path}
+                          releaseYear={parseReleaseYear(movie.release_date)}
+                          rating={movie.vote_average}
+                          watched={myLogKeys.has(key)}
+                          userRating={myLogKeys.get(key)}
+                        />
+                      );
+                    })
+                  : seriesItems.map((series) => {
+                      const key = `series:${series.id}`;
+                      return (
+                        <PosterCard
+                          key={series.id}
+                          tmdbId={series.id}
+                          type="series"
+                          title={series.name}
+                          posterPath={series.poster_path}
+                          releaseYear={parseReleaseYear(series.first_air_date)}
+                          rating={series.vote_average}
+                          watched={myLogKeys.has(key)}
+                          userRating={myLogKeys.get(key)}
+                        />
+                      );
+                    })}
               </div>
 
               {activeSearch.hasNextPage ? (

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Film, Star } from 'lucide-react';
+import { Check, Film, Star } from 'lucide-react';
 import type { TitleType } from '../../lib/database.types';
 import { tmdbImage } from '../../lib/tmdb';
 
@@ -10,6 +10,8 @@ interface PosterCardProps {
   posterPath: string | null;
   releaseYear: number | null;
   rating?: number | null;
+  watched?: boolean;
+  userRating?: number | null;
   className?: string;
 }
 
@@ -20,11 +22,16 @@ export function PosterCard({
   posterPath,
   releaseYear,
   rating,
+  watched = false,
+  userRating,
   className = '',
 }: PosterCardProps) {
   const src185 = tmdbImage(posterPath, 'w185');
   const src342 = tmdbImage(posterPath, 'w342');
   const src500 = tmdbImage(posterPath, 'w500');
+
+  const displayRating =
+    watched && typeof userRating === 'number' ? userRating : rating;
 
   return (
     <Link
@@ -51,10 +58,20 @@ export function PosterCard({
           </div>
         )}
 
-        {typeof rating === 'number' && rating > 0 ? (
-          <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-bg/90 px-2 py-0.5 text-xs font-medium text-pink border border-border">
+        {watched ? (
+          <div
+            aria-label="Watched"
+            title="Watched"
+            className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border border-teal bg-bg/90 text-teal"
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+          </div>
+        ) : null}
+
+        {typeof displayRating === 'number' && displayRating > 0 ? (
+          <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full border border-border bg-bg/90 px-2 py-0.5 text-xs font-medium text-pink">
             <Star className="h-3 w-3 fill-pink text-pink" aria-hidden="true" />
-            <span>{rating.toFixed(1)}</span>
+            <span>{displayRating.toFixed(1)}</span>
           </div>
         ) : null}
       </div>

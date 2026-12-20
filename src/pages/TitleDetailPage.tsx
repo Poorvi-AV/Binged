@@ -1,12 +1,22 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ExternalLink, Film, ListPlus, Plus, Star, User } from 'lucide-react';
+import {
+  Check,
+  ExternalLink,
+  Film,
+  ListPlus,
+  Pencil,
+  Plus,
+  Star,
+  User,
+} from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { HorizontalRail } from '../components/ui/HorizontalRail';
 import { PosterCard } from '../components/ui/PosterCard';
+import { Rating } from '../components/ui/Rating';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Toast, useToast } from '../components/ui/Toast';
@@ -16,6 +26,8 @@ import {
   useMovieDetails,
   useSeriesDetails,
 } from '../features/discovery/hooks';
+import { LogSheet } from '../features/logging/LogSheet';
+import { useMyLog, useMyLogKeys } from '../features/logging/hooks';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   mapMovieDetailsToTitle,
@@ -95,11 +107,18 @@ export function TitleDetailPage() {
   const validId = Number.isInteger(parsedId) && parsedId > 0;
 
   const { message: toastMessage, showToast } = useToast();
+  const [logSheetOpen, setLogSheetOpen] = useState(false);
   const ensureTitleMutation = useEnsureTitle();
   const cachedKeyRef = useRef<string | null>(null);
 
   const movieQuery = useMovieDetails(parsedId, validType && type === 'movie' && validId);
   const seriesQuery = useSeriesDetails(parsedId, validType && type === 'series' && validId);
+  const myLogQuery = useMyLog(
+    validType ? type : 'movie',
+    parsedId,
+    validType && validId
+  );
+  const myLogKeys = useMyLogKeys();
 
   // Cache title in the background without blocking render
   useEffect(() => {
@@ -173,6 +192,10 @@ export function TitleDetailPage() {
     ? movie.credits.crew.find((c) => c.job === 'Director')?.name ?? null
     : null;
   const recommendations = details.recommendations.results.slice(0, 12);
+  const titleInsert = movie
+    ? mapMovieDetailsToTitle(movie)
+    : mapSeriesDetailsToTitle(series!);
+  const existingLog = myLogQuery.data ?? null;
 
   return (
     <div className="space-y-10">
@@ -277,9 +300,18 @@ export function TitleDetailPage() {
 
             {/* Actions row */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
-              <Button onClick={() => showToast('Coming soon')}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Log
+              <Button onClick={() => setLogSheetOpen(true)}>
+                {existingLog ? (
+                  <>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                    Edit log
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Log
+                  </>
+                )}
               </Button>
               <Button variant="secondary" onClick={() => showToast('Coming soon')}>
                 <ListPlus className="h-4 w-4" aria-hidden="true" />
@@ -297,6 +329,28 @@ export function TitleDetailPage() {
                 </a>
               ) : null}
             </div>
+
+            {existingLog ? (
+              <div className="rounded-card border border-border bg-surface p-4 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-medium text-teal">
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    <span>Logged on {existingLog.watched_on}</span>
+                    {type === 'series' && existingLog.episodes_watched !== null ? (
+                      <span className="text-muted">
+                        · {existingLog.episodes_watched} ep
+                      </span>
+                    ) : null}
+                  </div>
+                  <Rating mode="display" value={existingLog.rating} size="sm" />
+                </div>
+                {existingLog.review ? (
+                  <p className="line-clamp-2 text-sm text-muted">
+                    {existingLog.review}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
           </div>
         </div>
       </section>
@@ -345,6 +399,7 @@ export function TitleDetailPage() {
             {recommendations.map((rec) => {
               const recTitle = 'title' in rec ? rec.title : rec.name;
               const recDate = 'release_date' in rec ? rec.release_date : rec.first_air_date;
+              const key = `${type}:${rec.id}`;
               return (
                 <div key={rec.id} className="w-32 shrink-0 snap-start sm:w-40">
                   <PosterCard
@@ -354,6 +409,8 @@ export function TitleDetailPage() {
                     posterPath={rec.poster_path}
                     releaseYear={parseReleaseYear(recDate)}
                     rating={rec.vote_average}
+                    watched={myLogKeys.has(key)}
+                    userRating={myLogKeys.get(key)}
                   />
                 </div>
               );
@@ -361,6 +418,14 @@ export function TitleDetailPage() {
           </HorizontalRail>
         </section>
       ) : null}
+
+      <LogSheet
+        open={logSheetOpen}
+        onClose={() => setLogSheetOpen(false)}
+        titleInput={titleInsert}
+        existingLog={existingLog}
+        onSuccess={(msg) => showToast(msg)}
+      />
 
       <Toast message={toastMessage} />
     </div>
