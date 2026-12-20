@@ -4,7 +4,7 @@ import { Chip } from '../../components/ui/Chip';
 import { Skeleton } from '../../components/ui/Skeleton';
 import type { CollectionKind } from '../../lib/database.types';
 import { tmdbImage } from '../../lib/tmdb';
-import { useCollectionTop3 } from './hooks';
+import { useCollectionRecent } from './hooks';
 
 interface ListShelfProps {
   collectionId: string;
@@ -25,9 +25,9 @@ export function ListShelf({
   kind,
   itemCount,
 }: ListShelfProps) {
-  const top3Query = useCollectionTop3(collectionId);
+  const recentQuery = useCollectionRecent(collectionId);
   const badge = getKindBadgeLabel(kind);
-  const items = top3Query.data ?? [];
+  const items = recentQuery.data ?? [];
 
   return (
     <Link
@@ -35,9 +35,9 @@ export function ListShelf({
       className="group flex flex-col justify-between rounded-card border border-border bg-surface p-4 transition-colors duration-150 ease-out hover:border-teal focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal"
     >
       <div className="space-y-3">
-        {/* 3-poster preview strip */}
+        {/* 3-poster preview strip (most recently added) */}
         <div className="grid grid-cols-3 gap-2">
-          {top3Query.isLoading ? (
+          {recentQuery.isLoading ? (
             <>
               <Skeleton className="aspect-[2/3] w-full rounded-poster" />
               <Skeleton className="aspect-[2/3] w-full rounded-poster" />
@@ -45,9 +45,9 @@ export function ListShelf({
             </>
           ) : (
             [0, 1, 2].map((slot) => {
-              const entry = items[slot];
-              const posterUrl = entry
-                ? tmdbImage(entry.title.poster_path, 'w185')
+              const title = items[slot];
+              const posterUrl = title
+                ? tmdbImage(title.poster_path, 'w185')
                 : null;
 
               return (
@@ -55,11 +55,11 @@ export function ListShelf({
                   key={slot}
                   className="aspect-[2/3] w-full overflow-hidden rounded-poster border border-border bg-surface-2"
                 >
-                  {entry ? (
+                  {title ? (
                     posterUrl ? (
                       <img
                         src={posterUrl}
-                        alt={entry.title.name}
+                        alt={title.name}
                         loading="lazy"
                         className="h-full w-full object-cover"
                       />

@@ -12,9 +12,12 @@ import {
   getMyLog,
   getMyLogs,
   getProfileByUsername,
+  getUserHistoryGenres,
   getUserLogCounts,
   getUserLogsPage,
+  getUserRatedLogs,
   upsertWatchLog,
+  type WatchedSort,
 } from '../../lib/logs';
 import { ensureTitle } from '../../lib/titles';
 import type { TitleInsert } from '../../lib/titleMapper';
@@ -73,13 +76,43 @@ export function useUserLogCounts(userId: string | undefined) {
   });
 }
 
-export function useUserLogs(userId: string | undefined, type: TitleType) {
+export function useUserLogs(
+  userId: string | undefined,
+  type: TitleType,
+  sort: WatchedSort = 'recent',
+  genre: string | null = null
+) {
   return useInfiniteQuery({
-    queryKey: ['userLogs', userId, type],
-    queryFn: ({ pageParam }) => getUserLogsPage(userId!, type, pageParam, 20),
+    queryKey: ['userLogs', userId, type, sort, genre ?? 'All'],
+    queryFn: ({ pageParam }) =>
+      getUserLogsPage(userId!, type, pageParam, { sort, genre, pageSize: 20 }),
     initialPageParam: 0,
     getNextPageParam: (lastPage, allPages) =>
       lastPage.hasMore ? allPages.length : undefined,
+    enabled: Boolean(userId && isSupabaseConfigured),
+    staleTime: 60_000,
+  });
+}
+
+export function useUserHistoryGenres(
+  userId: string | undefined,
+  type: TitleType
+) {
+  return useQuery({
+    queryKey: ['userHistoryGenres', userId, type],
+    queryFn: () => getUserHistoryGenres(userId!, type),
+    enabled: Boolean(userId && isSupabaseConfigured),
+    staleTime: 60_000,
+  });
+}
+
+export function useUserRatedLogs(
+  userId: string | undefined,
+  type: TitleType
+) {
+  return useQuery({
+    queryKey: ['userRatedLogs', userId, type],
+    queryFn: () => getUserRatedLogs(userId!, type),
     enabled: Boolean(userId && isSupabaseConfigured),
     staleTime: 60_000,
   });
@@ -121,6 +154,8 @@ export function useSaveLog() {
         }),
         queryClient.invalidateQueries({ queryKey: ['userLogs', user?.id] }),
         queryClient.invalidateQueries({ queryKey: ['userLogCounts', user?.id] }),
+        queryClient.invalidateQueries({ queryKey: ['userHistoryGenres', user?.id] }),
+        queryClient.invalidateQueries({ queryKey: ['userRatedLogs', user?.id] }),
       ]);
     },
   });
@@ -141,6 +176,8 @@ export function useDeleteLog() {
         }),
         queryClient.invalidateQueries({ queryKey: ['userLogs', user?.id] }),
         queryClient.invalidateQueries({ queryKey: ['userLogCounts', user?.id] }),
+        queryClient.invalidateQueries({ queryKey: ['userHistoryGenres', user?.id] }),
+        queryClient.invalidateQueries({ queryKey: ['userRatedLogs', user?.id] }),
       ]);
     },
   });

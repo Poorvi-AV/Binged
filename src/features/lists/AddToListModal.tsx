@@ -252,7 +252,7 @@ export function AddToListModal({
         }),
         ...Array.from(affectedCollectionIds).flatMap((colId) => [
           queryClient.refetchQueries({ queryKey: ['collectionItems', colId] }),
-          queryClient.refetchQueries({ queryKey: ['collectionTop3', colId] }),
+          queryClient.refetchQueries({ queryKey: ['collectionRecent', colId] }),
         ]),
       ]);
 

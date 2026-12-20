@@ -1,45 +1,29 @@
-import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { Compass, Film, Pencil, User } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { History, LogOut, Pencil, Star, User } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
-import { Rating } from '../components/ui/Rating';
+import { PosterCard } from '../components/ui/PosterCard';
 import { SegmentedTabs, type TabOption } from '../components/ui/SegmentedTabs';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Toast, useToast } from '../components/ui/Toast';
-import { LogSheet } from '../features/logging/LogSheet';
 import {
   useProfileByUsername,
   useUserLogCounts,
-  useUserLogs,
+  useUserRatedLogs,
 } from '../features/logging/hooks';
+import { EditProfileModal } from '../features/profile/EditProfileModal';
 import { useAuth } from '../hooks/useAuth';
 import type { TitleType } from '../lib/database.types';
-import type { LogWithTitle } from '../lib/logs';
-import type { TitleInsert } from '../lib/titleMapper';
-import { tmdbImage } from '../lib/tmdb';
+import { buildGenreShelves } from '../lib/genreShelves';
 
-const HISTORY_TABS: TabOption<TitleType>[] = [
+const SHELF_TABS: TabOption<TitleType>[] = [
   { value: 'movie', label: 'Movies' },
   { value: 'series', label: 'Series' },
 ];
 
-function toTitleInsert(log: LogWithTitle): TitleInsert {
-  return {
-    tmdb_id: log.title.tmdb_id,
-    type: log.title.type,
-    name: log.title.name,
-    poster_path: log.title.poster_path,
-    backdrop_path: log.title.backdrop_path,
-    overview: log.title.overview,
-    release_year: log.title.release_year,
-    runtime_minutes: log.title.runtime_minutes,
-    episode_count: log.title.episode_count,
-    genres: log.title.genres,
-    original_language: log.title.original_language,
-  };
-}
+const DEFAULT_MAX_GENRES = 8;
 
 function ProfileSkeleton() {
   return (
@@ -52,9 +36,10 @@ function ProfileSkeleton() {
           <Skeleton className="h-4 w-72 rounded-btn" />
         </div>
       </div>
-      <div className="space-y-3">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
+      <div className="grid grid-cols-3 gap-4 max-w-2xl">
+        <Skeleton className="aspect-[2/3] w-full rounded-poster" />
+        <Skeleton className="aspect-[2/3] w-full rounded-poster" />
+        <Skeleton className="aspect-[2/3] w-full rounded-poster" />
       </div>
     </div>
   );
@@ -62,15 +47,49 @@ function ProfileSkeleton() {
 
 export function ProfilePage() {
   const { username } = useParams<{ username: string }>();
-  const { user: currentUser } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { user: currentUser, signOut } = useAuth();
   const [activeTab, setActiveTab] = useState<TitleType>('movie');
-  const [editingLog, setEditingLog] = useState<LogWithTitle | null>(null);
+  const [showAllGenres, setShowAllGenres] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const { message: toastMessage, showToast } = useToast();
 
   const profileQuery = useProfileByUsername(username);
   const profile = profileQuery.data ?? null;
   const countsQuery = useUserLogCounts(profile?.id);
-  const logsQuery = useUserLogs(profile?.id, activeTab);
+  const ratedLogsQuery = useUserRatedLogs(profile?.id, activeTab);
+
+  const isOwnProfile = Boolean(
+    currentUser && profile && currentUser.id === profile.id
+  );
+
+  // Support /settings -> /u/:username?edit=1 redirect
+  useEffect(() => {
+    if (isOwnProfile && searchParams.get('edit') === '1') {
+      setEditOpen(true);
+    }
+  }, [isOwnProfile, searchParams]);
+
+  const handleCloseEdit = () => {
+    setEditOpen(false);
+    if (searchParams.has('edit')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('edit');
+      setSearchParams(next, { replace: true });
+    }
+  };
+
+  const allShelves = useMemo(() => {
+    const logs = ratedLogsQuery.data ?? [];
+    return buildGenreShelves(logs, {
+      perGenre: 3,
+      maxGenres: Number.MAX_SAFE_INTEGER,
+    });
+  }, [ratedLogsQuery.data]);
+
+  const visibleShelves = showAllGenres
+    ? allShelves
+    : allShelves.slice(0, DEFAULT_MAX_GENRES);
 
   if (profileQuery.isLoading) {
     return <ProfileSkeleton />;
@@ -104,30 +123,56 @@ export function ProfilePage() {
     );
   }
 
-  const isOwnProfile = currentUser?.id === profile.id;
   const displayName = profile.display_name || profile.username;
   const initial = displayName.charAt(0).toUpperCase();
-  const logs = logsQuery.data?.pages.flatMap((page) => page.items) ?? [];
+  const watchedPath = isOwnProfile
+    ? '/watched'
+    : `/u/${profile.username}/watched`;
 
   return (
     <div className="space-y-8">
       {/* Header */}
-      <header className="flex flex-col gap-5 border-b border-border pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-4">
-          <div
-            aria-hidden="true"
-            className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 font-display text-xl font-bold text-text"
-          >
-            {initial}
+      <header className="space-y-5 border-b border-border pb-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="flex items-start gap-4">
+            <div
+              aria-hidden="true"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 font-display text-xl font-bold text-text"
+            >
+              {initial}
+            </div>
+
+            <div className="space-y-1">
+              <h1 className="font-display text-xl font-bold text-text md:text-2xl">
+                {displayName}
+              </h1>
+              <p className="text-sm text-muted">@{profile.username}</p>
+              {profile.bio ? (
+                <p className="max-w-xl pt-1 text-sm text-text">{profile.bio}</p>
+              ) : null}
+            </div>
           </div>
 
-          <div className="space-y-1">
-            <h1 className="font-display text-xl font-bold text-text md:text-2xl">
-              {displayName}
-            </h1>
-            <p className="text-sm text-muted">@{profile.username}</p>
-            {profile.bio ? (
-              <p className="max-w-xl pt-1 text-sm text-text">{profile.bio}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              to={watchedPath}
+              className="inline-flex h-11 md:h-10 items-center justify-center gap-2 rounded-btn border border-border bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-150 ease-out hover:bg-surface"
+            >
+              <History className="h-4 w-4" aria-hidden="true" />
+              View watched
+            </Link>
+
+            {isOwnProfile ? (
+              <>
+                <Button variant="secondary" onClick={() => setEditOpen(true)}>
+                  <Pencil className="h-4 w-4" aria-hidden="true" />
+                  Edit profile
+                </Button>
+                <Button variant="secondary" onClick={() => void signOut()}>
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Sign out
+                </Button>
+              </>
             ) : null}
           </div>
         </div>
@@ -148,140 +193,101 @@ export function ProfilePage() {
         </div>
       </header>
 
-      {/* History Section */}
-      <section aria-label="Watch history" className="space-y-5">
+      {/* Top by genre */}
+      <section aria-label="Top by genre" className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-display text-lg font-bold text-text md:text-xl">
-            History
+            Top by genre
           </h2>
           <SegmentedTabs
-            options={HISTORY_TABS}
+            options={SHELF_TABS}
             value={activeTab}
-            onChange={setActiveTab}
-            ariaLabel="History type"
+            onChange={(next) => {
+              setActiveTab(next);
+              setShowAllGenres(false);
+            }}
+            ariaLabel="Genre shelf type"
           />
         </div>
 
-        {logsQuery.isLoading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-24 w-full" />
+        {ratedLogsQuery.isLoading ? (
+          <div className="space-y-6">
+            <div className="space-y-3">
+              <Skeleton className="h-6 w-36 rounded-btn" />
+              <div className="grid grid-cols-3 gap-4 max-w-2xl">
+                <Skeleton className="aspect-[2/3] w-full rounded-poster" />
+                <Skeleton className="aspect-[2/3] w-full rounded-poster" />
+                <Skeleton className="aspect-[2/3] w-full rounded-poster" />
+              </div>
+            </div>
           </div>
-        ) : logsQuery.isError ? (
+        ) : ratedLogsQuery.isError ? (
           <ErrorState
             message={
-              logsQuery.error instanceof Error
-                ? logsQuery.error.message
-                : 'Failed to load history.'
+              ratedLogsQuery.error instanceof Error
+                ? ratedLogsQuery.error.message
+                : 'Failed to load genre shelves.'
             }
-            onRetry={() => void logsQuery.refetch()}
+            onRetry={() => void ratedLogsQuery.refetch()}
           />
-        ) : logs.length === 0 ? (
+        ) : visibleShelves.length === 0 ? (
           <EmptyState
-            icon={Film}
-            title="Nothing logged yet."
-            description="Find something to watch."
+            icon={Star}
+            title="No rated titles yet"
+            description="Rate a few titles you have watched and your favourites by genre will appear here."
             action={
-              <Link to="/search">
-                <Button variant="secondary">
-                  <Compass className="h-4 w-4" aria-hidden="true" />
-                  Browse
-                </Button>
-              </Link>
+              isOwnProfile ? (
+                <Link to="/search">
+                  <Button variant="secondary">Browse titles</Button>
+                </Link>
+              ) : undefined
             }
           />
         ) : (
-          <div className="space-y-4">
-            <ul className="divide-y divide-border rounded-card border border-border bg-surface">
-              {logs.map((log) => {
-                const posterUrl = tmdbImage(log.title.poster_path, 'w185');
-                const titleHref = `/title/${log.title.type}/${log.title.tmdb_id}`;
+          <div className="space-y-8">
+            {visibleShelves.map((shelf) => (
+              <div key={shelf.genre} className="space-y-3">
+                <div className="flex items-baseline gap-2.5">
+                  <h3 className="font-display text-base font-bold text-text">
+                    {shelf.genre}
+                  </h3>
+                  <span className="text-xs text-muted">
+                    {shelf.totalCount}{' '}
+                    {shelf.totalCount === 1 ? 'title' : 'titles'}
+                  </span>
+                </div>
 
-                return (
-                  <li
-                    key={log.id}
-                    className="flex items-start gap-4 p-4 transition-colors duration-150 ease-out hover:bg-surface-2/50"
-                  >
-                    <Link
-                      to={titleHref}
-                      className="w-14 shrink-0 overflow-hidden rounded-poster border border-border bg-surface-2"
-                    >
-                      <div className="aspect-[2/3] w-full">
-                        {posterUrl ? (
-                          <img
-                            src={posterUrl}
-                            alt={log.title.name}
-                            loading="lazy"
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-muted">
-                            <Film className="h-5 w-5" aria-hidden="true" />
-                          </div>
-                        )}
-                      </div>
-                    </Link>
-
-                    <div className="min-w-0 flex-1 space-y-1.5">
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <Link
-                          to={titleHref}
-                          className="font-display text-base font-medium text-text hover:text-teal"
-                        >
-                          {log.title.name}
-                          {log.title.release_year ? (
-                            <span className="ml-2 text-sm font-normal text-muted">
-                              ({log.title.release_year})
-                            </span>
-                          ) : null}
-                        </Link>
-
-                        <span className="text-xs text-muted">
-                          {log.watched_on}
-                        </span>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Rating mode="display" value={log.rating} size="sm" />
-                        {log.title.type === 'series' && log.episodes_watched !== null ? (
-                          <span className="text-xs text-teal">
-                            {log.episodes_watched} episodes
-                          </span>
-                        ) : null}
-                      </div>
-
-                      {log.review ? (
-                        <p className="line-clamp-2 text-sm text-muted">
-                          {log.review}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    {isOwnProfile ? (
-                      <Button
-                        variant="ghost"
-                        aria-label={`Edit log for ${log.title.name}`}
-                        onClick={() => setEditingLog(log)}
-                        className="shrink-0 px-3"
+                <div className="grid grid-cols-3 gap-4 max-w-2xl">
+                  {shelf.items.map((item, idx) => (
+                    <div key={item.id} className="relative">
+                      <span
+                        aria-label={`Rank ${idx + 1}`}
+                        className="absolute -left-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-pink font-display text-sm font-bold text-bg"
                       >
-                        <Pencil className="h-4 w-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">Edit</span>
-                      </Button>
-                    ) : null}
-                  </li>
-                );
-              })}
-            </ul>
+                        {idx + 1}
+                      </span>
+                      <PosterCard
+                        tmdbId={item.title.tmdb_id}
+                        type={item.title.type}
+                        title={item.title.name}
+                        posterPath={item.title.poster_path}
+                        releaseYear={item.title.release_year}
+                        watched
+                        userRating={item.rating}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
 
-            {logsQuery.hasNextPage ? (
-              <div className="flex justify-center">
+            {!showAllGenres && allShelves.length > DEFAULT_MAX_GENRES ? (
+              <div className="flex justify-center pt-2">
                 <Button
                   variant="secondary"
-                  isLoading={logsQuery.isFetchingNextPage}
-                  onClick={() => void logsQuery.fetchNextPage()}
+                  onClick={() => setShowAllGenres(true)}
                 >
-                  Load more
+                  Show all genres ({allShelves.length})
                 </Button>
               </div>
             ) : null}
@@ -289,13 +295,11 @@ export function ProfilePage() {
         )}
       </section>
 
-      {editingLog ? (
-        <LogSheet
-          open={Boolean(editingLog)}
-          onClose={() => setEditingLog(null)}
-          titleInput={toTitleInsert(editingLog)}
-          existingLog={editingLog}
-          onSuccess={(msg) => showToast(msg)}
+      {isOwnProfile ? (
+        <EditProfileModal
+          open={editOpen}
+          onClose={handleCloseEdit}
+          onSaved={(msg) => showToast(msg)}
         />
       ) : null}
 

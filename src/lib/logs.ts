@@ -5,6 +5,8 @@ export interface LogWithTitle extends WatchLog {
   title: Title;
 }
 
+export type WatchedSort = 'recent' | 'rating' | 'title';
+
 export async function getProfileByUsername(username: string): Promise<Profile | null> {
   const { data, error } = await supabase
     .from('profiles')
@@ -76,19 +78,41 @@ export async function getUserLogsPage(
   userId: string,
   type: TitleType,
   page: number,
-  pageSize = 20
+  options?: {
+    sort?: WatchedSort;
+    genre?: string | null;
+    pageSize?: number;
+  }
 ): Promise<{ items: LogWithTitle[]; hasMore: boolean }> {
+  const pageSize = options?.pageSize ?? 20;
+  const sort = options?.sort ?? 'recent';
+  const genre = options?.genre ?? null;
   const from = page * pageSize;
   const to = from + pageSize; // fetch one extra to detect hasMore
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('watch_logs')
     .select('*, title:titles!inner(*)')
     .eq('user_id', userId)
-    .eq('title.type', type)
-    .order('watched_on', { ascending: false })
-    .order('created_at', { ascending: false })
-    .range(from, to);
+    .eq('title.type', type);
+
+  if (genre && genre !== 'All') {
+    query = query.contains('title.genres', [genre]);
+  }
+
+  if (sort === 'rating') {
+    query = query
+      .order('rating', { ascending: false, nullsFirst: false })
+      .order('watched_on', { ascending: false });
+  } else if (sort === 'title') {
+    query = query.order('name', { referencedTable: 'titles', ascending: true });
+  } else {
+    query = query
+      .order('watched_on', { ascending: false })
+      .order('created_at', { ascending: false });
+  }
+
+  const { data, error } = await query.range(from, to);
 
   if (error) {
     throw error;
@@ -100,6 +124,52 @@ export async function getUserLogsPage(
     items: hasMore ? rows.slice(0, pageSize) : rows,
     hasMore,
   };
+}
+
+export async function getUserHistoryGenres(
+  userId: string,
+  type: TitleType
+): Promise<string[]> {
+  const { data, error } = await supabase
+    .from('watch_logs')
+    .select('title:titles!inner(genres)')
+    .eq('user_id', userId)
+    .eq('title.type', type)
+    .limit(2000);
+
+  if (error) {
+    throw error;
+  }
+
+  const genreSet = new Set<string>();
+  const rows = (data ?? []) as unknown as { title: { genres: string[] } }[];
+  for (const row of rows) {
+    for (const g of row.title.genres) {
+      const trimmed = g.trim();
+      if (trimmed) genreSet.add(trimmed);
+    }
+  }
+
+  return Array.from(genreSet).sort((a, b) => a.localeCompare(b));
+}
+
+export async function getUserRatedLogs(
+  userId: string,
+  type: TitleType
+): Promise<LogWithTitle[]> {
+  const { data, error } = await supabase
+    .from('watch_logs')
+    .select('*, title:titles!inner(*)')
+    .eq('user_id', userId)
+    .eq('title.type', type)
+    .not('rating', 'is', null)
+    .limit(2000);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as LogWithTitle[];
 }
 
 export async function upsertWatchLog(payload: {

@@ -3,12 +3,11 @@ import { NavLink } from 'react-router-dom';
 import {
   BarChart3,
   Film,
+  History,
   Home,
   ListVideo,
   LogOut,
   Search,
-  Settings,
-  User,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 
@@ -21,22 +20,16 @@ interface NavItem {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, signOut } = useAuth();
-  const profilePath = profile?.username ? `/u/${profile.username}` : '/settings';
+  const profilePath = profile?.username ? `/u/${profile.username}` : '/';
+  const displayName = profile?.display_name || profile?.username || 'B';
+  const avatarInitial = displayName.charAt(0).toUpperCase();
 
-  const mobileNavItems: NavItem[] = [
+  const navItems: NavItem[] = [
     { to: '/', label: 'Home', icon: Home, end: true },
     { to: '/search', label: 'Search', icon: Search },
+    { to: '/watched', label: 'Watched', icon: History },
     { to: '/lists', label: 'Lists', icon: ListVideo },
     { to: '/stats', label: 'Stats', icon: BarChart3 },
-    { to: profilePath, label: 'Profile', icon: User },
-  ];
-
-  const desktopNavItems: NavItem[] = [
-    { to: '/', label: 'Home', icon: Home, end: true },
-    { to: '/search', label: 'Search', icon: Search },
-    { to: '/lists', label: 'Lists', icon: ListVideo },
-    { to: '/stats', label: 'Stats', icon: BarChart3 },
-    { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
   return (
@@ -61,7 +54,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <nav aria-label="Primary" className="flex-1 space-y-1 p-4">
-          {desktopNavItems.map((item) => {
+          {navItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -113,24 +106,27 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      {/* Mobile Top Header (< 768px) */}
+      {/* Mobile Top Bar (< 768px) */}
       <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4 md:hidden">
-        <div className="flex items-center gap-2">
+        <NavLink to="/" className="flex items-center gap-2">
           <Film className="h-5 w-5 text-pink" aria-hidden="true" />
           <span className="font-display text-lg font-bold tracking-tight text-text">
             Binged
           </span>
-        </div>
+        </NavLink>
+
         <NavLink
-          to="/settings"
-          aria-label="Settings"
+          to={profilePath}
+          aria-label="View your profile"
           className={({ isActive }) =>
             `flex h-11 w-11 items-center justify-center rounded-btn transition-colors duration-150 ease-out ${
-              isActive ? 'text-pink' : 'text-muted hover:text-text'
+              isActive ? 'ring-2 ring-pink' : ''
             }`
           }
         >
-          <Settings className="h-5 w-5" aria-hidden="true" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-full border border-border bg-surface-2 font-display text-sm font-bold text-text">
+            {avatarInitial}
+          </span>
         </NavLink>
       </header>
 
@@ -147,7 +143,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         aria-label="Mobile navigation"
         className="fixed inset-x-0 bottom-0 z-40 flex h-16 items-center justify-around border-t border-border bg-surface px-2 md:hidden"
       >
-        {mobileNavItems.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

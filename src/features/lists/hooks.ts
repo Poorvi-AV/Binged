@@ -10,13 +10,12 @@ import {
   deleteCollection,
   getCollection,
   getCollectionItems,
-  getCollectionTop3,
+  getCollectionRecent,
   getListsContainingTitle,
   getMyCollections,
   removeCollectionItem,
   renameCollection,
   runAutoGroup,
-  setCollectionTopPicks,
   type CollectionWithCount,
 } from './api';
 
@@ -49,10 +48,10 @@ export function useCollectionItems(collectionId: string | undefined) {
   });
 }
 
-export function useCollectionTop3(collectionId: string | undefined) {
+export function useCollectionRecent(collectionId: string | undefined) {
   return useQuery({
-    queryKey: ['collectionTop3', collectionId],
-    queryFn: () => getCollectionTop3(collectionId!),
+    queryKey: ['collectionRecent', collectionId],
+    queryFn: () => getCollectionRecent(collectionId!),
     enabled: Boolean(collectionId && isSupabaseConfigured),
     staleTime: 60_000,
   });
@@ -170,7 +169,7 @@ export function useAddCollectionItem() {
           queryKey: ['collectionItems', variables.collectionId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['collectionTop3', variables.collectionId],
+          queryKey: ['collectionRecent', variables.collectionId],
         }),
         queryClient.invalidateQueries({
           queryKey: ['collections', user?.id, variables.type],
@@ -220,32 +219,13 @@ export function useRemoveCollectionItem() {
           queryKey: ['collectionItems', variables.collectionId],
         }),
         queryClient.invalidateQueries({
-          queryKey: ['collectionTop3', variables.collectionId],
+          queryKey: ['collectionRecent', variables.collectionId],
         }),
         queryClient.invalidateQueries({
           queryKey: ['collections', user?.id, variables.type],
         }),
         queryClient.invalidateQueries({
           queryKey: ['listsContaining', user?.id, variables.titleId],
-        }),
-      ]);
-    },
-  });
-}
-
-export function useSetTopPicks() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: (params: { collectionId: string; titleIds: number[] }) =>
-      setCollectionTopPicks(params),
-    onSuccess: async (_data, variables) => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: ['collectionItems', variables.collectionId],
-        }),
-        queryClient.invalidateQueries({
-          queryKey: ['collectionTop3', variables.collectionId],
         }),
       ]);
     },
@@ -278,7 +258,7 @@ export function useAutoGroup() {
           queryKey: ['collections', user?.id, variables.type],
         }),
         queryClient.invalidateQueries({ queryKey: ['collectionItems'] }),
-        queryClient.invalidateQueries({ queryKey: ['collectionTop3'] }),
+        queryClient.invalidateQueries({ queryKey: ['collectionRecent'] }),
       ]);
     },
   });

@@ -3,16 +3,16 @@ import { MotionConfig } from 'framer-motion';
 import { HashRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { ProtectedRoute } from './features/auth/ProtectedRoute';
-import { AuthProvider } from './hooks/useAuth';
+import { AuthProvider, useAuth } from './hooks/useAuth';
 import { HomePage } from './pages/HomePage';
 import { ListDetailPage } from './pages/ListDetailPage';
 import { ListsPage } from './pages/ListsPage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SearchPage } from './pages/SearchPage';
-import { SettingsPage } from './pages/SettingsPage';
 import { StatsPage } from './pages/StatsPage';
 import { TitleDetailPage } from './pages/TitleDetailPage';
+import { WatchedPage } from './pages/WatchedPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,6 +33,14 @@ function AuthenticatedLayout() {
   );
 }
 
+function SettingsRedirect() {
+  const { profile } = useAuth();
+  if (profile?.username) {
+    return <Navigate to={`/u/${profile.username}?edit=1`} replace />;
+  }
+  return <Navigate to="/" replace />;
+}
+
 export function App() {
   return (
     <MotionConfig reducedMotion="user">
@@ -45,12 +53,14 @@ export function App() {
               <Route element={<AuthenticatedLayout />}>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/search" element={<SearchPage />} />
+                <Route path="/watched" element={<WatchedPage />} />
                 <Route path="/title/:type/:tmdbId" element={<TitleDetailPage />} />
                 <Route path="/lists" element={<ListsPage />} />
                 <Route path="/lists/:id" element={<ListDetailPage />} />
                 <Route path="/stats" element={<StatsPage />} />
                 <Route path="/u/:username" element={<ProfilePage />} />
-                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/u/:username/watched" element={<WatchedPage />} />
+                <Route path="/settings" element={<SettingsRedirect />} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

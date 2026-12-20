@@ -14,18 +14,15 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { PosterCard } from '../components/ui/PosterCard';
-import { SectionHeader } from '../components/ui/SectionHeader';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Toast, useToast } from '../components/ui/Toast';
 import { AddTitlesToListModal } from '../features/lists/AddTitlesToListModal';
-import { EditTopPicksModal } from '../features/lists/EditTopPicksModal';
 import { getKindBadgeLabel } from '../features/lists/ListShelf';
 import { NewListModal } from '../features/lists/NewListModal';
 import {
   useAddCollectionItem,
   useCollection,
   useCollectionItems,
-  useCollectionTop3,
   useDeleteCollection,
   useMyCollections,
   useRemoveCollectionItem,
@@ -44,7 +41,6 @@ export function ListDetailPage() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameError, setRenameError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [topPicksOpen, setTopPicksOpen] = useState(false);
   const [addTitlesOpen, setAddTitlesOpen] = useState(false);
   const [undoItem, setUndoItem] = useState<{
     titleId: number;
@@ -53,7 +49,6 @@ export function ListDetailPage() {
 
   const collectionQuery = useCollection(id);
   const itemsQuery = useCollectionItems(id);
-  const top3Query = useCollectionTop3(id);
   const myLogKeys = useMyLogKeys();
 
   const collection = collectionQuery.data ?? null;
@@ -66,7 +61,6 @@ export function ListDetailPage() {
   const addMutation = useAddCollectionItem();
 
   const items = itemsQuery.data ?? [];
-  const top3 = top3Query.data ?? [];
   const existingTmdbIds = useMemo(
     () => new Set(items.map((item) => item.title.tmdb_id)),
     [items]
@@ -114,7 +108,6 @@ export function ListDetailPage() {
   }
 
   const kindBadge = getKindBadgeLabel(collection.kind);
-  const hasManualPin = items.some((item) => item.top_pick_rank !== null);
   const existingNames = (sameTypeCollections.data ?? [])
     .filter((c) => c.id !== collection.id)
     .map((c) => c.name);
@@ -281,57 +274,8 @@ export function ListDetailPage() {
         ) : null}
       </header>
 
-      {/* Top picks section */}
-      {items.length > 0 && top3.length > 0 ? (
-        <section aria-label="Top picks" className="space-y-4">
-          <SectionHeader
-            title="Top picks"
-            subtitle={
-              hasManualPin ? 'Pinned by you' : 'Picked from your ratings'
-            }
-            action={
-              isOwner ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => setTopPicksOpen(true)}
-                >
-                  Edit top picks
-                </Button>
-              ) : null
-            }
-          />
-
-          <div className="grid grid-cols-3 gap-4 max-w-2xl">
-            {top3.map((entry, idx) => {
-              const key = `${entry.title.type}:${entry.title.tmdb_id}`;
-              return (
-                <div key={entry.title.id} className="relative">
-                  <span
-                    aria-label={`Rank ${idx + 1}`}
-                    className="absolute -left-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-pink font-display text-sm font-bold text-bg"
-                  >
-                    {idx + 1}
-                  </span>
-                  <PosterCard
-                    tmdbId={entry.title.tmdb_id}
-                    type={entry.title.type}
-                    title={entry.title.name}
-                    posterPath={entry.title.poster_path}
-                    releaseYear={entry.title.release_year}
-                    watched={myLogKeys.has(key)}
-                    userRating={myLogKeys.get(key) ?? entry.rating}
-                  />
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      {/* All titles */}
-      <section aria-label="All titles" className="space-y-4 border-t border-border pt-6">
-        <SectionHeader title="All titles" />
-
+      {/* Titles */}
+      <section aria-label="Titles in list" className="space-y-4">
         {itemsQuery.isLoading ? (
           <div className="grid grid-cols-3 gap-4 md:grid-cols-4 lg:grid-cols-5">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -424,14 +368,6 @@ export function ListDetailPage() {
             description="Delete this list? The titles themselves stay in your history."
             confirmLabel="Delete"
             isLoading={deleteMutation.isPending}
-          />
-
-          <EditTopPicksModal
-            open={topPicksOpen}
-            onClose={() => setTopPicksOpen(false)}
-            collectionId={collection.id}
-            items={items}
-            onSaved={(msg) => showToast(msg)}
           />
 
           <AddTitlesToListModal

@@ -21,11 +21,6 @@ export interface CollectionItemWithTitle extends CollectionItem {
   title: Title;
 }
 
-export interface Top3Title {
-  title: Title;
-  rating: number | null;
-}
-
 interface RawCollectionWithCount extends Collection {
   collection_items: { count: number }[];
 }
@@ -91,45 +86,22 @@ export async function getCollectionItems(
   return (data ?? []) as unknown as CollectionItemWithTitle[];
 }
 
-export async function getCollectionTop3(
+export async function getCollectionRecent(
   collectionId: string
-): Promise<Top3Title[]> {
-  const { data: topRows, error: rpcError } = await supabase.rpc(
-    'collection_top3',
-    { p_collection: collectionId }
-  );
+): Promise<Title[]> {
+  const { data, error } = await supabase
+    .from('collection_items')
+    .select('title:titles!inner(*)')
+    .eq('collection_id', collectionId)
+    .order('added_at', { ascending: false })
+    .limit(3);
 
-  if (rpcError) {
-    throw rpcError;
+  if (error) {
+    throw error;
   }
 
-  if (!topRows || topRows.length === 0) {
-    return [];
-  }
-
-  const ids = topRows.map((row) => row.title_id);
-  const { data: titleRows, error: titlesError } = await supabase
-    .from('titles')
-    .select('*')
-    .in('id', ids);
-
-  if (titlesError) {
-    throw titlesError;
-  }
-
-  const titleById = new Map<number, Title>();
-  for (const t of titleRows ?? []) {
-    titleById.set(t.id, t);
-  }
-
-  const ordered: Top3Title[] = [];
-  for (const row of topRows) {
-    const title = titleById.get(row.title_id);
-    if (title) {
-      ordered.push({ title, rating: row.rating });
-    }
-  }
-  return ordered;
+  const rows = (data ?? []) as unknown as { title: Title }[];
+  return rows.map((row) => row.title);
 }
 
 export async function getListsContainingTitle(
@@ -255,20 +227,6 @@ export async function removeCollectionItem(params: {
 
   if (error) {
     throw mapItemWriteError(error);
-  }
-}
-
-export async function setCollectionTopPicks(params: {
-  collectionId: string;
-  titleIds: number[];
-}): Promise<void> {
-  const { error } = await supabase.rpc('set_collection_top_picks', {
-    p_collection: params.collectionId,
-    p_title_ids: params.titleIds,
-  });
-
-  if (error) {
-    throw error;
   }
 }
 
