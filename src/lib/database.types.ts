@@ -334,6 +334,10 @@ export interface Database {
           created_at: string;
         }[];
       };
+      username_available: {
+        Args: { p_username: string };
+        Returns: boolean;
+      };
     };
     Enums: {
       title_type: TitleType;

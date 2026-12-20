@@ -15,8 +15,8 @@ export function StatsPage() {
 
       <EmptyState
         icon={BarChart3}
-        title="Dashboard arrives in Phase 5"
-        description="Track total hours, movie vs series counts, genre charts, and your viewer persona."
+        title="No stats yet"
+        description="Log movies and series to see total hours, genre breakdowns, and your viewer persona."
       />
     </div>
   );

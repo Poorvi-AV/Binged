@@ -3,10 +3,30 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { Film } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
+import { UsernameStatusText } from '../components/ui/UsernameStatusText';
 import { useAuth } from '../hooks/useAuth';
-import { signInWithEmail, signUpWithEmail } from '../lib/auth';
+import { useUsernameAvailability } from '../hooks/useUsernameAvailability';
+import {
+  checkUsernameAvailable,
+  isValidUsername,
+  signInWithEmail,
+  signUpWithEmail,
+} from '../lib/auth';
 
 type AuthMode = 'signin' | 'signup';
+
+function isDuplicateUsernameError(err: unknown): boolean {
+  if (!(err instanceof Error)) {
+    return false;
+  }
+  const msg = err.message.toLowerCase();
+  return (
+    msg.includes('duplicate') ||
+    msg.includes('unique') ||
+    msg.includes('profiles_username_key') ||
+    msg.includes('database error saving new user')
+  );
+}
 
 export function LoginPage() {
   const { session, isConfigured } = useAuth();
@@ -16,10 +36,15 @@ export function LoginPage() {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [username, setUsername] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { status: usernameStatus } = useUsernameAvailability(
+    mode === 'signup' ? username : ''
+  );
 
   if (session) {
     return <Navigate to={from} replace />;
@@ -42,31 +67,59 @@ export function LoginPage() {
       return;
     }
 
-    if (mode === 'signup' && password.length < 6) {
-      setErrorMessage('Password must be at least 6 characters.');
-      return;
-    }
+    if (mode === 'signup') {
+      const cleanUsername = username.trim();
+      if (!isValidUsername(cleanUsername)) {
+        setErrorMessage(
+          'Username must be 3–20 lowercase letters, numbers, or underscores.'
+        );
+        return;
+      }
 
-    setIsSubmitting(true);
-    try {
-      if (mode === 'signin') {
-        await signInWithEmail(email.trim(), password);
-      } else {
+      if (password.length < 6) {
+        setErrorMessage('Password must be at least 6 characters.');
+        return;
+      }
+
+      setIsSubmitting(true);
+      try {
+        const available = await checkUsernameAvailable(cleanUsername);
+        if (!available) {
+          setErrorMessage('That username is already taken.');
+          setIsSubmitting(false);
+          return;
+        }
+
         const result = await signUpWithEmail(
           email.trim(),
           password,
+          cleanUsername,
           displayName.trim() || undefined
         );
+
         if (result.needsEmailConfirmation) {
           setInfoMessage(
             'Account created. Check your email to confirm your address before signing in.'
           );
           setMode('signin');
         }
+      } catch (err) {
+        if (isDuplicateUsernameError(err)) {
+          setErrorMessage('That username was just taken, try another.');
+        } else {
+          setErrorMessage(err instanceof Error ? err.message : 'Sign up failed.');
+        }
+      } finally {
+        setIsSubmitting(false);
       }
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await signInWithEmail(email.trim(), password);
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Authentication failed.';
-      setErrorMessage(message);
+      setErrorMessage(err instanceof Error ? err.message : 'Authentication failed.');
     } finally {
       setIsSubmitting(false);
     }
@@ -116,16 +169,36 @@ export function LoginPage() {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
           {mode === 'signup' ? (
-            <Input
-              label="Display name"
-              type="text"
-              name="displayName"
-              autoComplete="name"
-              placeholder="Alex"
-              maxLength={40}
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-            />
+            <>
+              <div className="space-y-1.5">
+                <Input
+                  label="Username"
+                  type="text"
+                  name="username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  prefix="@"
+                  placeholder="alex_watches"
+                  maxLength={20}
+                  required
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.toLowerCase())}
+                />
+                <UsernameStatusText status={usernameStatus} />
+              </div>
+
+              <Input
+                label="Display name"
+                type="text"
+                name="displayName"
+                autoComplete="name"
+                placeholder="Alex"
+                maxLength={40}
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+              />
+            </>
           ) : null}
 
           <Input

@@ -16,8 +16,8 @@ export function ListDetailPage() {
 
       <EmptyState
         icon={ListVideo}
-        title="List view arrives in Phase 4"
-        description="Manage titles in this collection and pin your top 3 picks."
+        title="This list is empty"
+        description="Add titles to this collection and pin your top 3 picks."
       />
     </div>
   );

@@ -32,7 +32,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   ];
 
   const desktopNavItems: NavItem[] = [
-    ...mobileNavItems,
+    { to: '/', label: 'Home', icon: Home, end: true },
+    { to: '/search', label: 'Search', icon: Search },
+    { to: '/lists', label: 'Lists', icon: ListVideo },
+    { to: '/stats', label: 'Stats', icon: BarChart3 },
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
@@ -80,14 +83,24 @@ export function AppShell({ children }: { children: ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-border p-4">
+        <div className="border-t border-border p-4 space-y-1">
           {profile ? (
-            <div className="mb-3 px-3">
-              <p className="truncate text-sm font-medium text-text">
+            <NavLink
+              to={profilePath}
+              aria-label="View your profile"
+              className={({ isActive }) =>
+                `block min-h-[44px] rounded-btn px-3 py-2 transition-colors duration-150 ease-out ${
+                  isActive
+                    ? 'bg-surface-2 text-pink'
+                    : 'text-text hover:bg-surface-2'
+                }`
+              }
+            >
+              <p className="truncate text-sm font-medium">
                 {profile.display_name ?? profile.username}
               </p>
               <p className="truncate text-xs text-muted">@{profile.username}</p>
-            </div>
+            </NavLink>
           ) : null}
           <button
             type="button"

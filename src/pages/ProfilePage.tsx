@@ -18,8 +18,8 @@ export function ProfilePage() {
 
       <EmptyState
         icon={User}
-        title="Profiles arrive in Phase 6"
-        description="View top-3 movie and series shelves, persona card, and follow activity."
+        title="Nothing logged yet"
+        description="Top-3 movie and series shelves, persona card, and recent activity will appear here."
       />
     </div>
   );

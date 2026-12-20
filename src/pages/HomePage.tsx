@@ -28,7 +28,7 @@ export function HomePage() {
           <EmptyState
             icon={Users}
             title="Your feed is quiet"
-            description="Follow friends or log your first movie or series to see activity here. Friend feed arrives in Phase 6."
+            description="Follow friends or log your first movie or series to see activity here."
             action={
               <Link to="/search">
                 <Button variant="secondary">

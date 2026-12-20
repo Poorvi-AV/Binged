@@ -15,7 +15,7 @@ export function ListsPage() {
 
       <EmptyState
         icon={ListVideo}
-        title="Watchlists arrive in Phase 4"
+        title="No watchlists yet"
         description="Create themed lists, auto-group by genre or language, and pin your top 3 picks."
       />
     </div>
