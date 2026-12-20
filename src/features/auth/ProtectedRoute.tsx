@@ -1,0 +1,25 @@
+import type { ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
+import { PageSkeleton } from '../../components/ui/Skeleton';
+import { useAuth } from '../../hooks/useAuth';
+
+export function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { session, isLoading } = useAuth();
+  const location = useLocation();
+
+  if (isLoading) {
+    return (
+      <div className="min-h-dvh bg-bg px-4 py-8 md:px-8">
+        <div className="mx-auto max-w-[1100px]">
+          <PageSkeleton />
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  }
+
+  return <>{children}</>;
+}
