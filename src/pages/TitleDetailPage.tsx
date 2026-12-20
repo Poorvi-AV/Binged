@@ -26,6 +26,8 @@ import {
   useMovieDetails,
   useSeriesDetails,
 } from '../features/discovery/hooks';
+import { AddToListModal } from '../features/lists/AddToListModal';
+import { useListsContaining, useMyCollections } from '../features/lists/hooks';
 import { LogSheet } from '../features/logging/LogSheet';
 import { useMyLog, useMyLogKeys } from '../features/logging/hooks';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -108,6 +110,7 @@ export function TitleDetailPage() {
 
   const { message: toastMessage, showToast } = useToast();
   const [logSheetOpen, setLogSheetOpen] = useState(false);
+  const [addToListOpen, setAddToListOpen] = useState(false);
   const ensureTitleMutation = useEnsureTitle();
   const cachedKeyRef = useRef<string | null>(null);
 
@@ -119,6 +122,9 @@ export function TitleDetailPage() {
     validType && validId
   );
   const myLogKeys = useMyLogKeys();
+  const localTitleId = ensureTitleMutation.data?.id ?? myLogQuery.data?.title_id;
+  const myCollectionsQuery = useMyCollections(validType ? type : 'movie');
+  const listsContainingQuery = useListsContaining(localTitleId);
 
   // Cache title in the background without blocking render
   useEffect(() => {
@@ -196,6 +202,9 @@ export function TitleDetailPage() {
     ? mapMovieDetailsToTitle(movie)
     : mapSeriesDetailsToTitle(series!);
   const existingLog = myLogQuery.data ?? null;
+  const containingLists = (myCollectionsQuery.data ?? []).filter((c) =>
+    listsContainingQuery.collectionIds.has(c.id)
+  );
 
   return (
     <div className="space-y-10">
@@ -301,7 +310,22 @@ export function TitleDetailPage() {
             {/* Actions row */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button onClick={() => setLogSheetOpen(true)}>
-                {existingLog ? (
+                {containingLists.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">In lists:</span>
+                {containingLists.map((list) => (
+                  <Link
+                    key={list.id}
+                    to={`/lists/${list.id}`}
+                    className="inline-flex items-center rounded-full border border-border bg-surface-2 px-3 py-1 text-xs font-medium text-text transition-colors duration-150 ease-out hover:border-teal hover:text-teal"
+                  >
+                    {list.name}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
+
+            {existingLog ? (
                   <>
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                     Edit log
@@ -313,7 +337,7 @@ export function TitleDetailPage() {
                   </>
                 )}
               </Button>
-              <Button variant="secondary" onClick={() => showToast('Coming soon')}>
+              <Button variant="secondary" onClick={() => setAddToListOpen(true)}>
                 <ListPlus className="h-4 w-4" aria-hidden="true" />
                 Add to list
               </Button>
@@ -329,6 +353,21 @@ export function TitleDetailPage() {
                 </a>
               ) : null}
             </div>
+
+            {containingLists.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">In lists:</span>
+                {containingLists.map((list) => (
+                  <Link
+                    key={list.id}
+                    to={`/lists/${list.id}`}
+                    className="inline-flex items-center rounded-full border border-border bg-surface-2 px-3 py-1 text-xs font-medium text-text transition-colors duration-150 ease-out hover:border-teal hover:text-teal"
+                  >
+                    {list.name}
+                  </Link>
+                ))}
+              </div>
+            ) : null}
 
             {existingLog ? (
               <div className="rounded-card border border-border bg-surface p-4 space-y-2">
@@ -425,6 +464,14 @@ export function TitleDetailPage() {
         titleInput={titleInsert}
         existingLog={existingLog}
         onSuccess={(msg) => showToast(msg)}
+      />
+
+      <AddToListModal
+        open={addToListOpen}
+        onClose={() => setAddToListOpen(false)}
+        titleInput={titleInsert}
+        localTitleId={localTitleId}
+        onErrorToast={(msg) => showToast(msg)}
       />
 
       <Toast message={toastMessage} />

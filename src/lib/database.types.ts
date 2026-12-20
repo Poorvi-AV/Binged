@@ -338,6 +338,10 @@ export interface Database {
         Args: { p_username: string };
         Returns: boolean;
       };
+      set_collection_top_picks: {
+        Args: { p_collection: string; p_title_ids: number[] };
+        Returns: undefined;
+      };
     };
     Enums: {
       title_type: TitleType;
