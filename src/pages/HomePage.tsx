@@ -136,6 +136,7 @@ export function HomePage() {
                 persona={persona}
                 totalHours={summary.totalHours}
                 topGenres={topGenres}
+                loggedCount={new Set(statsLogs.map((l) => l.title.id)).size}
                 compact
               />
             </Link>

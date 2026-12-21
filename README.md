@@ -16,6 +16,8 @@ Binged is a responsive, mobile-first web application for tracking movies and ser
 
 | View | Desktop (`1440px`) | Mobile (`390px`) |
 | --- | --- | --- |
+| Stats & Persona | ![Stats desktop](docs/screenshots/stats-desktop.png) | ![Stats mobile](docs/screenshots/stats-mobile.png) |
+| Stats (Newcomer) | ![Stats newcomer desktop](docs/screenshots/stats-newcomer-desktop.png) | _Add mobile screenshot_ |
 | Home Feed | _Add desktop screenshot_ | _Add mobile screenshot_ |
 | Search & Discover | _Add desktop screenshot_ | _Add mobile screenshot_ |
 | Title Detail | _Add desktop screenshot_ | _Add mobile screenshot_ |

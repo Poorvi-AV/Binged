@@ -82,7 +82,10 @@ function useCountUp(target: number, disabled: boolean): number {
 function StatsSkeleton() {
   return (
     <div className="space-y-6" aria-label="Loading stats">
-      <Skeleton className="h-32 w-full" />
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <Skeleton className="h-44 w-full" />
+        <Skeleton className="h-44 w-full" />
+      </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Skeleton className="h-24 w-full" />
         <Skeleton className="h-24 w-full" />
@@ -130,6 +133,10 @@ export function StatsPage() {
   );
   const monthlyBuckets = useMemo(() => computeMonthlyActivity(logs), [logs]);
   const persona = useMemo(() => computePersona(logs), [logs]);
+  const distinctTitlesCount = useMemo(
+    () => new Set(logs.map((l) => l.title.id)).size,
+    [logs]
+  );
 
   const animatedHours = useCountUp(summary.totalHours, shouldReduceMotion);
 
@@ -254,18 +261,30 @@ export function StatsPage() {
         </div>
       ) : null}
 
-      {/* Hero hours + metric cards */}
-      <section aria-label="Viewing summary" className="space-y-4">
-        <div className="rounded-card border border-border bg-surface p-6">
-          <p className="font-display text-2xl font-bold text-teal">
-            {animatedHours}
-          </p>
-          <p className="mt-1 text-sm font-medium text-text">hours watched</p>
-          <p className="mt-1 text-xs text-muted">
-            {summary.movieHours} h movies, {summary.seriesHours} h series
-          </p>
+      {/* Top row: 2 columns at 1024px+ (hours hero left, persona card right) */}
+      <section aria-label="Viewing summary and persona" className="space-y-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-stretch">
+          <div className="flex flex-col justify-center rounded-card border border-border bg-surface p-6">
+            <p className="font-display text-2xl font-bold text-teal">
+              {animatedHours}
+            </p>
+            <p className="mt-1 text-sm font-medium text-text">hours watched</p>
+            <p className="mt-2 text-xs text-muted">
+              {summary.movieHours} h movies, {summary.seriesHours} h series
+            </p>
+          </div>
+
+          <PersonaCard
+            persona={persona}
+            totalHours={summary.totalHours}
+            topGenres={top3GenreNames}
+            loggedCount={distinctTitlesCount}
+            onDownload={() => void handleDownloadCard()}
+            isDownloading={isExporting}
+          />
         </div>
 
+        {/* Metric cards row */}
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="rounded-card border border-border bg-surface p-4">
             <p className="font-display text-xl font-bold text-teal">
@@ -320,70 +339,83 @@ export function StatsPage() {
               No genre data for this selection.
             </p>
           ) : (
-            <div className="flex flex-col items-center gap-6 sm:flex-row">
-              <div className="h-52 w-full max-w-[210px] shrink-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={genreSlices}
-                      dataKey="titlesCount"
-                      nameKey="genre"
-                      innerRadius={52}
-                      outerRadius={84}
-                      paddingAngle={2}
-                      stroke="none"
-                      isAnimationActive={!shouldReduceMotion}
-                    >
-                      {genreSlices.map((slice, index) => (
-                        <Cell
-                          key={slice.genre}
-                          fill={
-                            slice.genre === 'Other'
-                              ? 'var(--color-border)'
-                              : CHART_COLORS[index % CHART_COLORS.length]
-                          }
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'var(--color-surface-2)',
-                        borderColor: 'var(--color-border)',
-                        borderRadius: '8px',
-                        color: 'var(--color-text)',
-                        fontSize: '12px',
-                      }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
+            <div className="space-y-4">
+              <div className="flex flex-col items-center gap-6 sm:flex-row">
+                <div aria-hidden="true" className="h-52 w-full max-w-[200px] shrink-0">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart accessibilityLayer={false}>
+                      <Pie
+                        data={genreSlices}
+                        dataKey="titlesCount"
+                        nameKey="genre"
+                        innerRadius={50}
+                        outerRadius={82}
+                        paddingAngle={2}
+                        stroke="none"
+                        rootTabIndex={-1}
+                        isAnimationActive={!shouldReduceMotion}
+                      >
+                        {genreSlices.map((slice, index) => (
+                          <Cell
+                            key={slice.genre}
+                            fill={
+                              slice.genre === 'Other'
+                                ? 'var(--color-chart-other)'
+                                : CHART_COLORS[index % CHART_COLORS.length]
+                            }
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--color-surface-2)',
+                          borderColor: 'var(--color-border)',
+                          borderRadius: '8px',
+                          color: 'var(--color-text)',
+                          fontSize: '12px',
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <ul className="w-full flex-1 space-y-2.5 text-sm">
+                  {genreSlices.map((slice, index) => {
+                    const color =
+                      slice.genre === 'Other'
+                        ? 'var(--color-chart-other)'
+                        : CHART_COLORS[index % CHART_COLORS.length];
+                    return (
+                      <li
+                        key={slice.genre}
+                        className="flex items-center justify-between gap-3"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span
+                            aria-hidden="true"
+                            className="h-2.5 w-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: color }}
+                          />
+                          <span className="truncate text-text">
+                            {slice.genre}
+                          </span>
+                        </div>
+                        <span className="shrink-0 text-right text-xs tabular-nums text-text">
+                          {slice.titlesCount}{' '}
+                          <span className="text-muted">
+                            {slice.titlesCount === 1 ? 'title' : 'titles'} ·{' '}
+                          </span>
+                          {slice.hours} <span className="text-muted">h</span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
 
-              <ul className="w-full flex-1 space-y-2 text-sm">
-                {genreSlices.map((slice, index) => {
-                  const color =
-                    slice.genre === 'Other'
-                      ? 'var(--color-border)'
-                      : CHART_COLORS[index % CHART_COLORS.length];
-                  return (
-                    <li
-                      key={slice.genre}
-                      className="flex items-center justify-between gap-2"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 shrink-0 rounded-full"
-                          style={{ backgroundColor: color }}
-                        />
-                        <span className="truncate text-text">{slice.genre}</span>
-                      </div>
-                      <span className="shrink-0 text-xs text-muted">
-                        {slice.titlesCount} · {slice.hours} h
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
+              <p className="text-xs text-muted">
+                Titles with several genres count in each.
+              </p>
             </div>
           )}
 
@@ -422,15 +454,27 @@ export function StatsPage() {
           aria-label="Monthly activity"
           className="rounded-card border border-border bg-surface p-5 space-y-4"
         >
-          <h2 className="font-display text-lg font-bold text-text">
-            Monthly activity
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-lg font-bold text-text">
+              Monthly activity
+            </h2>
+            <div className="flex items-center gap-2 text-xs text-muted">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-full bg-pink"
+              />
+              <span>This month</span>
+            </div>
+          </div>
 
-          <div className="h-60 w-full">
+          <p className="text-xs text-muted">hours</p>
+
+          <div aria-hidden="true" className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart
+                accessibilityLayer={false}
                 data={monthlyBuckets}
-                margin={{ top: 8, right: 8, left: -16, bottom: 0 }}
+                margin={{ top: 4, right: 8, left: -16, bottom: 0 }}
               >
                 <CartesianGrid
                   stroke="var(--color-border)"
@@ -442,8 +486,13 @@ export function StatsPage() {
                   tick={{ fill: 'var(--color-muted)', fontSize: 11 }}
                   axisLine={{ stroke: 'var(--color-border)' }}
                   tickLine={false}
+                  interval={0}
+                  angle={-30}
+                  textAnchor="end"
+                  height={44}
                 />
                 <YAxis
+                  allowDecimals={false}
                   tick={{ fill: 'var(--color-muted)', fontSize: 11 }}
                   axisLine={false}
                   tickLine={false}
@@ -455,10 +504,12 @@ export function StatsPage() {
                     const item = payload[0].payload as (typeof monthlyBuckets)[number];
                     return (
                       <div className="rounded-btn border border-border bg-surface-2 px-3 py-2 text-xs text-text">
-                        <p className="font-medium">{item.fullLabel}</p>
-                        <p className="text-teal">{item.hours} h</p>
-                        <p className="text-muted">
-                          {item.titlesCount}{' '}
+                        <p>
+                          {item.fullLabel}:{' '}
+                          <span className="font-medium text-teal">
+                            {item.hours} h
+                          </span>
+                          , {item.titlesCount}{' '}
                           {item.titlesCount === 1 ? 'title' : 'titles'}
                         </p>
                       </div>
@@ -467,10 +518,20 @@ export function StatsPage() {
                 />
                 <Bar
                   dataKey="hours"
-                  fill="var(--color-teal)"
                   radius={[4, 4, 0, 0]}
                   isAnimationActive={!shouldReduceMotion}
-                />
+                >
+                  {monthlyBuckets.map((bucket) => (
+                    <Cell
+                      key={bucket.monthKey}
+                      fill={
+                        bucket.isCurrentMonth
+                          ? 'var(--color-pink)'
+                          : 'var(--color-teal)'
+                      }
+                    />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -504,17 +565,6 @@ export function StatsPage() {
           </div>
         </section>
       </div>
-
-      {/* Persona Card */}
-      <section aria-label="Viewer persona">
-        <PersonaCard
-          persona={persona}
-          totalHours={summary.totalHours}
-          topGenres={top3GenreNames}
-          onDownload={() => void handleDownloadCard()}
-          isDownloading={isExporting}
-        />
-      </section>
 
       {summary.missingRuntimeCount > 0 ? (
         <p className="text-xs text-muted">

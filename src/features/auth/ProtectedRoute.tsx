@@ -7,6 +7,15 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { session, isLoading, sessionExpired } = useAuth();
   const location = useLocation();
 
+  const isDevStatsDemo =
+    import.meta.env.DEV &&
+    location.pathname === '/stats' &&
+    new URLSearchParams(location.search).has('demo');
+
+  if (isDevStatsDemo) {
+    return <>{children}</>;
+  }
+
   if (isLoading) {
     return (
       <div className="min-h-dvh bg-bg px-4 py-8 md:px-8">

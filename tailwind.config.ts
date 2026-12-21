@@ -19,6 +19,7 @@ const config: Config = {
         'chart-4': '#FFD166',
         'chart-5': '#FF8A5C',
         'chart-6': '#A9A4D6',
+        'chart-other': '#D1CEEE',
       },
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'sans-serif'],

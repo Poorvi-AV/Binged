@@ -48,6 +48,7 @@ export interface MonthlyBucket {
   minutes: number;
   hours: number;
   titlesCount: number;
+  isCurrentMonth: boolean;
 }
 
 function roundOneDecimal(value: number): number {
@@ -200,9 +201,12 @@ export function computeMonthlyActivity(
     const year = d.getFullYear();
     const month = String(d.getMonth() + 1).padStart(2, '0');
     const monthKey = `${year}-${month}`;
-    const label = d.toLocaleDateString('en-US', { month: 'short' });
+    const shortMonth = d.toLocaleDateString('en-US', { month: 'short' });
+    const shortYear = String(year).slice(-2);
+    const includeYear = i === 11 || d.getMonth() === 0;
+    const label = includeYear ? `${shortMonth} '${shortYear}` : shortMonth;
     const fullLabel = d.toLocaleDateString('en-US', {
-      month: 'short',
+      month: 'long',
       year: 'numeric',
     });
 
@@ -213,6 +217,7 @@ export function computeMonthlyActivity(
       minutes: 0,
       hours: 0,
       titlesCount: 0,
+      isCurrentMonth: i === 0,
     };
     buckets.push(bucket);
     byKey.set(monthKey, bucket);

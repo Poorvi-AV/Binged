@@ -139,14 +139,20 @@ describe('computeMonthlyActivity', () => {
     const buckets = computeMonthlyActivity(logs, now);
     expect(buckets).toHaveLength(12);
     expect(buckets[0].monthKey).toBe('2026-01');
+    expect(buckets[0].label).toBe("Jan '26");
+    expect(buckets[0].fullLabel).toBe('January 2026');
+    expect(buckets[0].isCurrentMonth).toBe(false);
     expect(buckets[0].hours).toBe(1.5);
     expect(buckets[0].titlesCount).toBe(1);
 
     expect(buckets[5].monthKey).toBe('2026-06');
+    expect(buckets[5].label).toBe('Jun');
     expect(buckets[5].hours).toBe(0);
     expect(buckets[5].titlesCount).toBe(0);
 
     expect(buckets[11].monthKey).toBe('2026-12');
+    expect(buckets[11].fullLabel).toBe('December 2026');
+    expect(buckets[11].isCurrentMonth).toBe(true);
     expect(buckets[11].hours).toBe(3);
     expect(buckets[11].titlesCount).toBe(2);
   });

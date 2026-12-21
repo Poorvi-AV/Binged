@@ -8,6 +8,7 @@ interface PersonaCardProps {
   persona: PersonaResult;
   totalHours: number;
   topGenres: string[];
+  loggedCount?: number;
   compact?: boolean;
   onDownload?: () => void;
   isDownloading?: boolean;
@@ -17,10 +18,16 @@ export function PersonaCard({
   persona,
   totalHours,
   topGenres,
+  loggedCount = 0,
   compact = false,
   onDownload,
   isDownloading = false,
 }: PersonaCardProps) {
+  const isNewcomer = persona.key === 'newcomer';
+  const clampedCount = Math.min(10, Math.max(0, loggedCount));
+  const remaining = Math.max(0, 10 - clampedCount);
+  const progressPct = Math.round((clampedCount / 10) * 100);
+
   return (
     <div className="rounded-card border border-border bg-surface p-5 space-y-4">
       <div className="flex items-start gap-4">
@@ -36,7 +43,29 @@ export function PersonaCard({
         </div>
       </div>
 
-      {persona.reasons.length > 0 ? (
+      {isNewcomer ? (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium">
+            <span className="text-teal">{clampedCount} of 10 titles logged</span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label="Titles logged toward unlocking viewer persona"
+            aria-valuenow={clampedCount}
+            aria-valuemin={0}
+            aria-valuemax={10}
+            className="h-2 w-full overflow-hidden rounded-full bg-surface-2"
+          >
+            <div
+              className="h-full rounded-full bg-teal transition-all duration-200 ease-out"
+              style={{ width: `${progressPct}%` }}
+            />
+          </div>
+          <p className="text-xs text-muted">
+            Log {remaining} more to unlock your viewer character.
+          </p>
+        </div>
+      ) : persona.reasons.length > 0 ? (
         <ul className="space-y-1 text-sm text-text">
           {persona.reasons.map((reason) => (
             <li key={reason}>{reason}</li>
