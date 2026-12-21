@@ -220,6 +220,7 @@ export function TitleDetailPage() {
             <img
               src={backdropUrl}
               alt=""
+              fetchPriority="high"
               className="h-full w-full object-cover"
             />
             <div

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { History, ListVideo, LogOut, Pencil, Star, User } from 'lucide-react';
+import { History, Info, ListVideo, LogOut, Pencil, Star, User } from 'lucide-react';
+import { AboutModal } from '../components/ui/AboutModal';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -57,6 +58,7 @@ export function ProfilePage() {
   const [activeTab, setActiveTab] = useState<TitleType>('movie');
   const [showAllGenres, setShowAllGenres] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [followModalMode, setFollowModalMode] = useState<
     'followers' | 'following' | null
   >(null);
@@ -186,6 +188,14 @@ export function ProfilePage() {
                 <Button variant="secondary" onClick={() => void signOut()}>
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   Sign out
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setAboutOpen(true)}
+                  className="md:hidden"
+                >
+                  <Info className="h-4 w-4" aria-hidden="true" />
+                  About
                 </Button>
               </>
             ) : (
@@ -384,11 +394,14 @@ export function ProfilePage() {
       </section>
 
       {isOwnProfile ? (
-        <EditProfileModal
-          open={editOpen}
-          onClose={handleCloseEdit}
-          onSaved={(msg) => showToast(msg)}
-        />
+        <>
+          <EditProfileModal
+            open={editOpen}
+            onClose={handleCloseEdit}
+            onSaved={(msg) => showToast(msg)}
+          />
+          <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
+        </>
       ) : null}
 
       {followModalMode ? (

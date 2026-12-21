@@ -8,6 +8,8 @@ node_modules
 dist
 dist-ssr
 *.local
+test-results
+playwright-report
 
 # Environment variables (never commit)
 .env

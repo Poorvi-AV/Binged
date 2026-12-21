@@ -4,7 +4,7 @@ import { PageSkeleton } from '../../components/ui/Skeleton';
 import { useAuth } from '../../hooks/useAuth';
 
 export function ProtectedRoute({ children }: { children: ReactNode }) {
-  const { session, isLoading } = useAuth();
+  const { session, isLoading, sessionExpired } = useAuth();
   const location = useLocation();
 
   if (isLoading) {
@@ -18,7 +18,13 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   if (!session) {
-    return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+    return (
+      <Navigate
+        to="/login"
+        state={{ from: `${location.pathname}${location.search}`, sessionExpired }}
+        replace
+      />
+    );
   }
 
   return <>{children}</>;

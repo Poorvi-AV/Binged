@@ -1,15 +1,17 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   BarChart3,
   Film,
   History,
   Home,
+  Info,
   ListVideo,
   LogOut,
   Search,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { AboutModal } from '../ui/AboutModal';
 
 interface NavItem {
   to: string;
@@ -20,6 +22,7 @@ interface NavItem {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { profile, signOut } = useAuth();
+  const [aboutOpen, setAboutOpen] = useState(false);
   const profilePath = profile?.username ? `/u/${profile.username}` : '/';
   const displayName = profile?.display_name || profile?.username || 'B';
   const avatarInitial = displayName.charAt(0).toUpperCase();
@@ -103,6 +106,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <LogOut className="h-5 w-5 shrink-0" aria-hidden="true" />
             <span>Sign out</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setAboutOpen(true)}
+            className="flex min-h-[44px] w-full items-center gap-3 rounded-btn px-3 text-xs font-medium text-muted transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-text"
+          >
+            <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>About</span>
+          </button>
         </div>
       </aside>
 
@@ -162,6 +173,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           );
         })}
       </nav>
+
+      <AboutModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </div>
   );
 }

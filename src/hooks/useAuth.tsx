@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session, User } from '@supabase/supabase-js';
 import { getProfileById, getSession, signOutUser } from '../lib/auth';
@@ -11,6 +19,8 @@ interface AuthContextValue {
   profile: Profile | null;
   isLoading: boolean;
   isConfigured: boolean;
+  sessionExpired: boolean;
+  clearSessionExpired: () => void;
   signOut: () => Promise<void>;
 }
 
@@ -20,6 +30,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  const hadSessionRef = useRef(false);
+  const manualSignOutRef = useRef(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -32,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((initialSession) => {
         if (active) {
           setSession(initialSession);
+          hadSessionRef.current = Boolean(initialSession);
           setAuthReady(true);
         }
       })
@@ -44,7 +59,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'SIGNED_OUT') {
+        if (hadSessionRef.current && !manualSignOutRef.current) {
+          setSessionExpired(true);
+        }
+        manualSignOutRef.current = false;
+        hadSessionRef.current = false;
+      } else if (nextSession) {
+        hadSessionRef.current = true;
+        setSessionExpired(false);
+      }
+
       setSession(nextSession);
       setAuthReady(true);
       if (!nextSession) {
@@ -68,9 +94,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const handleSignOut = async () => {
+    manualSignOutRef.current = true;
+    setSessionExpired(false);
     await signOutUser();
     queryClient.clear();
   };
+
+  const clearSessionExpired = useCallback(() => {
+    setSessionExpired(false);
+  }, []);
 
   return (
     <AuthContext.Provider
@@ -80,6 +112,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile: profileQuery.data ?? null,
         isLoading: !authReady || (Boolean(user) && profileQuery.isLoading),
         isConfigured: isSupabaseConfigured,
+        sessionExpired,
+        clearSessionExpired,
         signOut: handleSignOut,
       }}
     >

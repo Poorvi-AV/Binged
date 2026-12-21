@@ -29,9 +29,16 @@ function isDuplicateUsernameError(err: unknown): boolean {
 }
 
 export function LoginPage() {
-  const { session, isConfigured } = useAuth();
+  const { session, isConfigured, sessionExpired, clearSessionExpired } = useAuth();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from ?? '/';
+  const locationState = location.state as {
+    from?: string;
+    sessionExpired?: boolean;
+  } | null;
+  const from = locationState?.from ?? '/';
+  const showExpiredMessage = Boolean(
+    sessionExpired || locationState?.sessionExpired
+  );
 
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
@@ -117,6 +124,7 @@ export function LoginPage() {
 
     setIsSubmitting(true);
     try {
+      clearSessionExpired();
       await signInWithEmail(email.trim(), password);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'Authentication failed.');
@@ -146,6 +154,15 @@ export function LoginPage() {
           >
             Environment not configured yet. Copy <code className="text-teal">.env.example</code> to{' '}
             <code className="text-teal">.env</code> to connect Supabase.
+          </div>
+        ) : null}
+
+        {showExpiredMessage && !errorMessage ? (
+          <div
+            role="status"
+            className="mb-5 rounded-btn border border-pink bg-surface-2 px-3 py-2.5 text-sm text-pink"
+          >
+            Your session ended. Please sign in again.
           </div>
         ) : null}
 

@@ -1,0 +1,28 @@
+{
+  "name": "Binged",
+  "short_name": "Binged",
+  "description": "Track movies and series, build themed watchlists, and share your viewing stats.",
+  "start_url": "/Binged/",
+  "scope": "/Binged/",
+  "display": "standalone",
+  "background_color": "#0F0D24",
+  "theme_color": "#0F0D24",
+  "icons": [
+    {
+      "src": "/Binged/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/Binged/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/Binged/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -13,9 +13,12 @@ export function HorizontalRail({ ariaLabel, children }: HorizontalRailProps) {
     const el = trackRef.current;
     if (!el) return;
     const distance = Math.max(260, Math.floor(el.clientWidth * 0.75));
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     el.scrollBy({
       left: direction === 'left' ? -distance : distance,
-      behavior: 'smooth',
+      behavior: prefersReduced ? 'auto' : 'smooth',
     });
   };
 
