@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { History, Info, ListVideo, LogOut, Pencil, Star, User } from 'lucide-react';
+import { History, Info, ListVideo, LogOut, Pencil, Sparkles, Star, User } from 'lucide-react';
 import { AboutModal } from '../components/ui/AboutModal';
 import { Button } from '../components/ui/Button';
+import { Chip } from '../components/ui/Chip';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
 import { PosterCard } from '../components/ui/PosterCard';
@@ -23,6 +24,7 @@ import { useFollowCounts } from '../features/social/hooks';
 import { useAuth } from '../hooks/useAuth';
 import type { TitleType } from '../lib/database.types';
 import { buildGenreShelves } from '../lib/genreShelves';
+import { getPersonaMeta } from '../lib/persona';
 
 const SHELF_TABS: TabOption<TitleType>[] = [
   { value: 'movie', label: 'Movies' },
@@ -156,9 +158,15 @@ export function ProfilePage() {
             </div>
 
             <div className="min-w-0 space-y-1">
-              <h1 className="font-display text-xl font-bold text-text md:text-2xl [overflow-wrap:anywhere]">
-                {displayName}
-              </h1>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="font-display text-xl font-bold text-text md:text-2xl [overflow-wrap:anywhere]">
+                  {displayName}
+                </h1>
+                <Chip variant="teal">
+                  <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  {getPersonaMeta(profile.persona).name}
+                </Chip>
+              </div>
               <p className="text-sm text-muted [overflow-wrap:anywhere]">
                 @{profile.username}
               </p>

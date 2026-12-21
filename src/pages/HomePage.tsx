@@ -1,5 +1,6 @@
+import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Sparkles, Users } from 'lucide-react';
+import { Users } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -12,7 +13,11 @@ import {
   useFriendFeed,
   usePeopleToFollow,
 } from '../features/social/hooks';
+import { PersonaCard } from '../features/stats/PersonaCard';
+import { useStatsData } from '../features/stats/hooks';
 import { useAuth } from '../hooks/useAuth';
+import { computePersona } from '../lib/persona';
+import { computeGenreBreakdown, computeStatsSummary } from '../lib/stats';
 
 function FeedSkeleton() {
   return (
@@ -25,12 +30,25 @@ function FeedSkeleton() {
 }
 
 export function HomePage() {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const { message: toastMessage, showToast } = useToast();
 
   const feedQuery = useFriendFeed();
   const followCountsQuery = useFollowCounts(user?.id);
   const suggestionsQuery = usePeopleToFollow(5);
+  const statsQuery = useStatsData();
+
+  const statsLogs = statsQuery.data ?? [];
+  const summary = useMemo(() => computeStatsSummary(statsLogs), [statsLogs]);
+  const persona = useMemo(() => computePersona(statsLogs), [statsLogs]);
+  const topGenres = useMemo(
+    () =>
+      computeGenreBreakdown(statsLogs, 'all')
+        .filter((s) => s.genre !== 'Other')
+        .slice(0, 3)
+        .map((s) => s.genre),
+    [statsLogs]
+  );
 
   const feedItems =
     feedQuery.data?.pages.flatMap((page) => page.items) ?? [];
@@ -110,20 +128,18 @@ export function HomePage() {
           aria-label="Viewer summary and suggestions"
           className="hidden min-[1200px]:block space-y-4"
         >
-          <div className="rounded-card border border-border bg-surface p-5">
-            <div className="flex items-center gap-2 text-teal">
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
-              <span className="text-xs font-medium uppercase tracking-wider">
-                Viewer Persona
-              </span>
-            </div>
-            <h2 className="mt-2 font-display text-lg font-bold text-text">
-              {profile?.persona ?? 'The Newcomer'}
-            </h2>
-            <p className="mt-1 text-sm text-muted">
-              Log 10 or more titles to unlock your personalized viewer character.
-            </p>
-          </div>
+          {statsQuery.isLoading ? (
+            <Skeleton className="h-44 w-full" />
+          ) : (
+            <Link to="/stats" className="block rounded-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal">
+              <PersonaCard
+                persona={persona}
+                totalHours={summary.totalHours}
+                topGenres={topGenres}
+                compact
+              />
+            </Link>
+          )}
 
           <div className="rounded-card border border-border bg-surface p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">

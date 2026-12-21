@@ -13,6 +13,12 @@ const config: Config = {
         muted: '#A9A4D6',
         pink: '#FF5C7A',
         teal: '#3EE0C4',
+        'chart-1': '#FF5C7A',
+        'chart-2': '#3EE0C4',
+        'chart-3': '#7C77E6',
+        'chart-4': '#FFD166',
+        'chart-5': '#FF8A5C',
+        'chart-6': '#A9A4D6',
       },
       fontFamily: {
         display: ['"Bricolage Grotesque"', 'sans-serif'],

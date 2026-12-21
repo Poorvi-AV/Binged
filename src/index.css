@@ -3,6 +3,23 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --color-bg: #0F0D24;
+    --color-surface: #1C1940;
+    --color-surface-2: #262257;
+    --color-border: #3A3580;
+    --color-text: #F4F2FF;
+    --color-muted: #A9A4D6;
+    --color-pink: #FF5C7A;
+    --color-teal: #3EE0C4;
+    --color-chart-1: #FF5C7A;
+    --color-chart-2: #3EE0C4;
+    --color-chart-3: #7C77E6;
+    --color-chart-4: #FFD166;
+    --color-chart-5: #FF8A5C;
+    --color-chart-6: #A9A4D6;
+  }
+
   html {
     color-scheme: dark;
   }
