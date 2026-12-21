@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { History, LogOut, Pencil, Star, User } from 'lucide-react';
+import { History, ListVideo, LogOut, Pencil, Star, User } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -8,12 +8,17 @@ import { PosterCard } from '../components/ui/PosterCard';
 import { SegmentedTabs, type TabOption } from '../components/ui/SegmentedTabs';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Toast, useToast } from '../components/ui/Toast';
+import { ListShelf } from '../features/lists/ListShelf';
+import { useUserCollections } from '../features/lists/hooks';
 import {
   useProfileByUsername,
   useUserLogCounts,
   useUserRatedLogs,
 } from '../features/logging/hooks';
 import { EditProfileModal } from '../features/profile/EditProfileModal';
+import { FollowButton } from '../features/social/FollowButton';
+import { FollowListModal } from '../features/social/FollowListModal';
+import { useFollowCounts } from '../features/social/hooks';
 import { useAuth } from '../hooks/useAuth';
 import type { TitleType } from '../lib/database.types';
 import { buildGenreShelves } from '../lib/genreShelves';
@@ -52,12 +57,17 @@ export function ProfilePage() {
   const [activeTab, setActiveTab] = useState<TitleType>('movie');
   const [showAllGenres, setShowAllGenres] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [followModalMode, setFollowModalMode] = useState<
+    'followers' | 'following' | null
+  >(null);
   const { message: toastMessage, showToast } = useToast();
 
   const profileQuery = useProfileByUsername(username);
   const profile = profileQuery.data ?? null;
   const countsQuery = useUserLogCounts(profile?.id);
+  const followCountsQuery = useFollowCounts(profile?.id);
   const ratedLogsQuery = useUserRatedLogs(profile?.id, activeTab);
+  const collectionsQuery = useUserCollections(profile?.id, activeTab);
 
   const isOwnProfile = Boolean(
     currentUser && profile && currentUser.id === profile.id
@@ -128,6 +138,7 @@ export function ProfilePage() {
   const watchedPath = isOwnProfile
     ? '/watched'
     : `/u/${profile.username}/watched`;
+  const collections = collectionsQuery.data ?? [];
 
   return (
     <div className="space-y-8">
@@ -142,13 +153,17 @@ export function ProfilePage() {
               {initial}
             </div>
 
-            <div className="space-y-1">
-              <h1 className="font-display text-xl font-bold text-text md:text-2xl">
+            <div className="min-w-0 space-y-1">
+              <h1 className="font-display text-xl font-bold text-text md:text-2xl [overflow-wrap:anywhere]">
                 {displayName}
               </h1>
-              <p className="text-sm text-muted">@{profile.username}</p>
+              <p className="text-sm text-muted [overflow-wrap:anywhere]">
+                @{profile.username}
+              </p>
               {profile.bio ? (
-                <p className="max-w-xl pt-1 text-sm text-text">{profile.bio}</p>
+                <p className="max-w-xl whitespace-pre-wrap pt-1 text-sm text-text [overflow-wrap:anywhere]">
+                  {profile.bio}
+                </p>
               ) : null}
             </div>
           </div>
@@ -173,11 +188,17 @@ export function ProfilePage() {
                   Sign out
                 </Button>
               </>
-            ) : null}
+            ) : (
+              <FollowButton
+                profileId={profile.id}
+                username={profile.username}
+                onErrorToast={showToast}
+              />
+            )}
           </div>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-6">
           <div>
             <p className="font-display text-xl font-bold text-teal">
               {countsQuery.data?.moviesLogged ?? 0}
@@ -190,25 +211,47 @@ export function ProfilePage() {
             </p>
             <p className="text-xs text-muted">Series logged</p>
           </div>
+          <button
+            type="button"
+            onClick={() => setFollowModalMode('followers')}
+            className="min-h-[44px] rounded-btn px-2 text-left transition-colors duration-150 ease-out hover:bg-surface-2"
+          >
+            <p className="font-display text-xl font-bold text-teal">
+              {followCountsQuery.data?.followers ?? 0}
+            </p>
+            <p className="text-xs text-muted">Followers</p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setFollowModalMode('following')}
+            className="min-h-[44px] rounded-btn px-2 text-left transition-colors duration-150 ease-out hover:bg-surface-2"
+          >
+            <p className="font-display text-xl font-bold text-teal">
+              {followCountsQuery.data?.following ?? 0}
+            </p>
+            <p className="text-xs text-muted">Following</p>
+          </button>
         </div>
       </header>
 
+      {/* Single page-level Movies | Series tabs */}
+      <div className="flex items-center justify-between gap-3">
+        <SegmentedTabs
+          options={SHELF_TABS}
+          value={activeTab}
+          onChange={(next) => {
+            setActiveTab(next);
+            setShowAllGenres(false);
+          }}
+          ariaLabel="Profile content type"
+        />
+      </div>
+
       {/* Top by genre */}
       <section aria-label="Top by genre" className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-lg font-bold text-text md:text-xl">
-            Top by genre
-          </h2>
-          <SegmentedTabs
-            options={SHELF_TABS}
-            value={activeTab}
-            onChange={(next) => {
-              setActiveTab(next);
-              setShowAllGenres(false);
-            }}
-            ariaLabel="Genre shelf type"
-          />
-        </div>
+        <h2 className="font-display text-lg font-bold text-text md:text-xl">
+          Top by genre
+        </h2>
 
         {ratedLogsQuery.isLoading ? (
           <div className="space-y-6">
@@ -295,11 +338,66 @@ export function ProfilePage() {
         )}
       </section>
 
+      {/* Lists */}
+      <section aria-label="Lists" className="space-y-4 border-t border-border pt-6">
+        <h2 className="font-display text-lg font-bold text-text md:text-xl">
+          Lists
+        </h2>
+
+        {collectionsQuery.isLoading ? (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+            <Skeleton className="h-56 w-full" />
+            <Skeleton className="h-56 w-full" />
+          </div>
+        ) : collectionsQuery.isError ? (
+          <ErrorState
+            message={
+              collectionsQuery.error instanceof Error
+                ? collectionsQuery.error.message
+                : 'Failed to load lists.'
+            }
+            onRetry={() => void collectionsQuery.refetch()}
+          />
+        ) : collections.length === 0 ? (
+          <EmptyState
+            icon={ListVideo}
+            title="No lists yet."
+            description={
+              isOwnProfile
+                ? `Create a ${activeTab === 'movie' ? 'movie' : 'series'} list from the Lists page.`
+                : `No ${activeTab === 'movie' ? 'movie' : 'series'} lists yet.`
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+            {collections.map((list) => (
+              <ListShelf
+                key={list.id}
+                collectionId={list.id}
+                name={list.name}
+                kind={list.kind}
+                itemCount={list.itemCount}
+              />
+            ))}
+          </div>
+        )}
+      </section>
+
       {isOwnProfile ? (
         <EditProfileModal
           open={editOpen}
           onClose={handleCloseEdit}
           onSaved={(msg) => showToast(msg)}
+        />
+      ) : null}
+
+      {followModalMode ? (
+        <FollowListModal
+          open={Boolean(followModalMode)}
+          onClose={() => setFollowModalMode(null)}
+          userId={profile.id}
+          mode={followModalMode}
+          onErrorToast={showToast}
         />
       ) : null}
 

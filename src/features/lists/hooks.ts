@@ -30,6 +30,18 @@ export function useMyCollections(type: TitleType) {
   });
 }
 
+export function useUserCollections(
+  userId: string | undefined,
+  type: TitleType
+) {
+  return useQuery({
+    queryKey: ['collections', userId, type],
+    queryFn: () => getMyCollections(userId!, type),
+    enabled: Boolean(userId && isSupabaseConfigured),
+    staleTime: 60_000,
+  });
+}
+
 export function useCollection(collectionId: string | undefined) {
   return useQuery({
     queryKey: ['collection', collectionId],

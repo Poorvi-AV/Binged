@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Search as SearchIcon, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search as SearchIcon, Users, X } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -9,6 +9,7 @@ import { PosterCard } from '../components/ui/PosterCard';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { SegmentedTabs, type TabOption } from '../components/ui/SegmentedTabs';
 import { Skeleton } from '../components/ui/Skeleton';
+import { Toast, useToast } from '../components/ui/Toast';
 import {
   useSearchMovies,
   useSearchSeries,
@@ -16,13 +17,23 @@ import {
   useTrendingSeries,
 } from '../features/discovery/hooks';
 import { useMyLogKeys } from '../features/logging/hooks';
-import type { TitleType } from '../lib/database.types';
+import { FollowButton } from '../features/social/FollowButton';
+import { usePeopleToFollow, useSearchPeople } from '../features/social/hooks';
+import type { Profile } from '../lib/database.types';
 import { parseReleaseYear } from '../lib/titleMapper';
 
-const TYPE_TABS: TabOption<TitleType>[] = [
+type SearchTab = 'movie' | 'series' | 'people';
+
+const SEARCH_TABS: TabOption<SearchTab>[] = [
   { value: 'movie', label: 'Movies' },
   { value: 'series', label: 'Series' },
+  { value: 'people', label: 'People' },
 ];
+
+function parseSearchTab(raw: string | null): SearchTab {
+  if (raw === 'series' || raw === 'people') return raw;
+  return 'movie';
+}
 
 function PosterGridSkeleton({ count = 12 }: { count?: number }) {
   return (
@@ -55,14 +66,70 @@ function RailSkeleton() {
   );
 }
 
+function PeopleListSkeleton() {
+  return (
+    <div aria-label="Loading people" className="space-y-3">
+      {Array.from({ length: 5 }).map((_, index) => (
+        <Skeleton key={index} className="h-20 w-full" />
+      ))}
+    </div>
+  );
+}
+
+function PersonRow({
+  person,
+  onErrorToast,
+}: {
+  person: Profile;
+  onErrorToast: (msg: string) => void;
+}) {
+  const displayName = person.display_name || person.username;
+  const initial = displayName.charAt(0).toUpperCase();
+
+  return (
+    <li className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-surface-2/50">
+      <Link
+        to={`/u/${person.username}`}
+        className="flex min-w-0 flex-1 items-center gap-3.5 rounded-btn"
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-surface-2 font-display text-base font-bold text-text"
+        >
+          {initial}
+        </span>
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <p className="truncate font-display text-base font-medium text-text hover:text-teal">
+              {displayName}
+            </p>
+            <p className="truncate text-xs text-muted">@{person.username}</p>
+          </div>
+          {person.bio ? (
+            <p className="line-clamp-1 text-sm text-muted">{person.bio}</p>
+          ) : null}
+        </div>
+      </Link>
+
+      <div className="shrink-0">
+        <FollowButton
+          profileId={person.id}
+          username={person.username}
+          onErrorToast={onErrorToast}
+        />
+      </div>
+    </li>
+  );
+}
+
 export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';
-  const urlType: TitleType =
-    searchParams.get('type') === 'series' ? 'series' : 'movie';
+  const urlType = parseSearchTab(searchParams.get('type'));
 
   const [inputValue, setInputValue] = useState(urlQuery);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { message: toastMessage, showToast } = useToast();
 
   // Sync local input when navigating back/forward
   useEffect(() => {
@@ -95,7 +162,7 @@ export function SearchPage() {
     return () => window.clearTimeout(timer);
   }, [inputValue, searchParams, setSearchParams, urlQuery]);
 
-  const handleTabChange = (nextType: TitleType) => {
+  const handleTabChange = (nextType: SearchTab) => {
     const next = new URLSearchParams(searchParams);
     next.set('type', nextType);
     setSearchParams(next, { replace: true });
@@ -115,9 +182,18 @@ export function SearchPage() {
   const trendingSeries = useTrendingSeries();
   const movieSearch = useSearchMovies(urlType === 'movie' ? activeQuery : '');
   const seriesSearch = useSearchSeries(urlType === 'series' ? activeQuery : '');
+  const peopleSearch = useSearchPeople(urlType === 'people' ? activeQuery : '');
+  const peopleSuggestions = usePeopleToFollow(20);
   const myLogKeys = useMyLogKeys();
 
-  const activeSearch = urlType === 'movie' ? movieSearch : seriesSearch;
+  const activeTitleSearch = urlType === 'movie' ? movieSearch : seriesSearch;
+
+  const placeholder =
+    urlType === 'movie'
+      ? 'Search movies...'
+      : urlType === 'series'
+        ? 'Search series...'
+        : 'Search people by name or @username...';
 
   return (
     <div className="space-y-8">
@@ -127,14 +203,14 @@ export function SearchPage() {
             Search &amp; Discover
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Find movies and series to log or add to your watchlists.
+            Find movies, series, and people to follow.
           </p>
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 max-w-xl">
             <label htmlFor="tmdb-search-input" className="sr-only">
-              Search movies and series
+              Search movies, series, and people
             </label>
             <SearchIcon
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
@@ -144,11 +220,7 @@ export function SearchPage() {
               ref={inputRef}
               id="tmdb-search-input"
               type="search"
-              placeholder={
-                urlType === 'movie'
-                  ? 'Search movies...'
-                  : 'Search series...'
-              }
+              placeholder={placeholder}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               className="h-11 w-full rounded-btn border border-border bg-surface-2 pl-10 pr-10 text-base text-text placeholder:text-muted transition-colors duration-150 ease-out focus:border-teal"
@@ -166,15 +238,105 @@ export function SearchPage() {
           </div>
 
           <SegmentedTabs
-            options={TYPE_TABS}
+            options={SEARCH_TABS}
             value={urlType}
             onChange={handleTabChange}
-            ariaLabel="Title type"
+            ariaLabel="Search category"
           />
         </div>
       </div>
 
-      {!hasQuery ? (
+      {urlType === 'people' ? (
+        !hasQuery ? (
+          <section aria-label="People to follow" className="space-y-4">
+            <SectionHeader title="People to follow" />
+            {peopleSuggestions.isLoading ? (
+              <PeopleListSkeleton />
+            ) : peopleSuggestions.isError ? (
+              <ErrorState
+                message={
+                  peopleSuggestions.error instanceof Error
+                    ? peopleSuggestions.error.message
+                    : 'Failed to load people.'
+                }
+                onRetry={() => void peopleSuggestions.refetch()}
+              />
+            ) : (peopleSuggestions.data ?? []).length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="No new suggestions right now"
+                description="You are already following everyone here, or no other profiles have joined yet."
+              />
+            ) : (
+              <ul className="divide-y divide-border rounded-card border border-border bg-surface">
+                {(peopleSuggestions.data ?? []).map((person) => (
+                  <PersonRow
+                    key={person.id}
+                    person={person}
+                    onErrorToast={showToast}
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : activeQuery.length < 2 ? (
+          <EmptyState
+            icon={SearchIcon}
+            title="Keep typing"
+            description="Enter at least 2 characters to search for people."
+          />
+        ) : peopleSearch.isLoading ? (
+          <PeopleListSkeleton />
+        ) : peopleSearch.isError ? (
+          <ErrorState
+            message={
+              peopleSearch.error instanceof Error
+                ? peopleSearch.error.message
+                : 'Failed to search people.'
+            }
+            onRetry={() => void peopleSearch.refetch()}
+          />
+        ) : (
+          (() => {
+            const people =
+              peopleSearch.data?.pages.flatMap((page) => page.items) ?? [];
+            if (people.length === 0) {
+              return (
+                <EmptyState
+                  icon={Users}
+                  title={`No people found for '${activeQuery}'.`}
+                  description="Check the spelling or try another name or username."
+                />
+              );
+            }
+            return (
+              <div className="space-y-6">
+                <ul className="divide-y divide-border rounded-card border border-border bg-surface">
+                  {people.map((person) => (
+                    <PersonRow
+                      key={person.id}
+                      person={person}
+                      onErrorToast={showToast}
+                    />
+                  ))}
+                </ul>
+
+                {peopleSearch.hasNextPage ? (
+                  <div className="flex justify-center">
+                    <Button
+                      variant="secondary"
+                      isLoading={peopleSearch.isFetchingNextPage}
+                      onClick={() => void peopleSearch.fetchNextPage()}
+                    >
+                      Load more
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })()
+        )
+      ) : !hasQuery ? (
         <div className="space-y-10">
           <section aria-label="Trending movies this week" className="space-y-4">
             <SectionHeader title="Trending movies this week" />
@@ -246,12 +408,12 @@ export function SearchPage() {
             )}
           </section>
         </div>
-      ) : activeSearch.isLoading ? (
+      ) : activeTitleSearch.isLoading ? (
         <PosterGridSkeleton />
-      ) : activeSearch.isError ? (
+      ) : activeTitleSearch.isError ? (
         <ErrorState
-          message={activeSearch.error.message}
-          onRetry={() => void activeSearch.refetch()}
+          message={activeTitleSearch.error.message}
+          onRetry={() => void activeTitleSearch.refetch()}
         />
       ) : (
         (() => {
@@ -263,7 +425,8 @@ export function SearchPage() {
             urlType === 'series'
               ? seriesSearch.data?.pages.flatMap((page) => page.results) ?? []
               : [];
-          const count = urlType === 'movie' ? movieItems.length : seriesItems.length;
+          const count =
+            urlType === 'movie' ? movieItems.length : seriesItems.length;
 
           if (count === 0) {
             return (
@@ -313,12 +476,12 @@ export function SearchPage() {
                     })}
               </div>
 
-              {activeSearch.hasNextPage ? (
+              {activeTitleSearch.hasNextPage ? (
                 <div className="flex justify-center">
                   <Button
                     variant="secondary"
-                    isLoading={activeSearch.isFetchingNextPage}
-                    onClick={() => void activeSearch.fetchNextPage()}
+                    isLoading={activeTitleSearch.isFetchingNextPage}
+                    onClick={() => void activeTitleSearch.fetchNextPage()}
                   >
                     Load more
                   </Button>
@@ -328,6 +491,8 @@ export function SearchPage() {
           );
         })()
       )}
+
+      <Toast message={toastMessage} />
     </div>
   );
 }
