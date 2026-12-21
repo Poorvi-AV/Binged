@@ -193,7 +193,11 @@ export function ProfilePage() {
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                   Edit profile
                 </Button>
-                <Button variant="secondary" onClick={() => void signOut()}>
+                <Button
+                  variant="secondary"
+                  onClick={() => void signOut()}
+                  className="md:hidden"
+                >
                   <LogOut className="h-4 w-4" aria-hidden="true" />
                   Sign out
                 </Button>
@@ -318,9 +322,12 @@ export function ProfilePage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4 max-w-2xl">
+                <div className="flex flex-wrap gap-3">
                   {shelf.items.map((item, idx) => (
-                    <div key={item.id} className="relative">
+                    <div
+                      key={item.id}
+                      className="relative w-[120px] shrink-0 md:w-[150px]"
+                    >
                       <span
                         aria-label={`Rank ${idx + 1}`}
                         className="absolute -left-2 -top-2 z-10 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-pink font-display text-sm font-bold text-bg"
@@ -334,6 +341,7 @@ export function ProfilePage() {
                         posterPath={item.title.poster_path}
                         releaseYear={item.title.release_year}
                         watched
+                        hideWatchedCheck
                         userRating={item.rating}
                       />
                     </div>

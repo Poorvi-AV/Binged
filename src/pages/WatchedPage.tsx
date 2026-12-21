@@ -16,6 +16,7 @@ import {
 } from '../features/logging/hooks';
 import { useAuth } from '../hooks/useAuth';
 import type { TitleType } from '../lib/database.types';
+import { formatFriendlyDate } from '../lib/date';
 import type { LogWithTitle, WatchedSort } from '../lib/logs';
 import type { TitleInsert } from '../lib/titleMapper';
 import { tmdbImage } from '../lib/tmdb';
@@ -315,7 +316,9 @@ export function WatchedPage() {
                         ) : null}
                       </Link>
 
-                      <span className="text-xs text-muted">{log.watched_on}</span>
+                      <span className="text-xs text-muted">
+                        {formatFriendlyDate(log.watched_on)}
+                      </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">

@@ -32,6 +32,7 @@ import { useListsContaining, useMyCollections } from '../features/lists/hooks';
 import { LogSheet } from '../features/logging/LogSheet';
 import { useMyLog, useMyLogKeys } from '../features/logging/hooks';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { formatFriendlyDate } from '../lib/date';
 import {
   mapMovieDetailsToTitle,
   mapSeriesDetailsToTitle,
@@ -390,7 +391,7 @@ export function TitleDetailPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-medium text-teal">
                     <Check className="h-4 w-4" aria-hidden="true" />
-                    <span>Logged on {existingLog.watched_on}</span>
+                    <span>Logged on {formatFriendlyDate(existingLog.watched_on)}</span>
                     {type === 'series' && existingLog.episodes_watched !== null ? (
                       <span className="text-muted">
                         · {existingLog.episodes_watched} ep

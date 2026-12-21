@@ -11,6 +11,7 @@ interface PosterCardProps {
   releaseYear: number | null;
   rating?: number | null;
   watched?: boolean;
+  hideWatchedCheck?: boolean;
   userRating?: number | null;
   className?: string;
 }
@@ -23,6 +24,7 @@ export function PosterCard({
   releaseYear,
   rating,
   watched = false,
+  hideWatchedCheck = false,
   userRating,
   className = '',
 }: PosterCardProps) {
@@ -30,8 +32,8 @@ export function PosterCard({
   const src342 = tmdbImage(posterPath, 'w342');
   const src500 = tmdbImage(posterPath, 'w500');
 
-  const displayRating =
-    watched && typeof userRating === 'number' ? userRating : rating;
+  const hasUserRating = watched && typeof userRating === 'number' && userRating > 0;
+  const hasTmdbRating = !hasUserRating && typeof rating === 'number' && rating > 0;
 
   return (
     <Link
@@ -58,7 +60,7 @@ export function PosterCard({
           </div>
         )}
 
-        {watched ? (
+        {watched && !hideWatchedCheck ? (
           <div
             aria-label="Watched"
             title="Watched"
@@ -68,10 +70,20 @@ export function PosterCard({
           </div>
         ) : null}
 
-        {typeof displayRating === 'number' && displayRating > 0 ? (
-          <div className="absolute right-2 top-2 flex items-center gap-1 rounded-full border border-border bg-bg/90 px-2 py-0.5 text-xs font-medium text-pink">
+        {hasUserRating ? (
+          <div
+            aria-label={`Your rating ${userRating.toFixed(1)} out of 5`}
+            className="absolute right-2 top-2 flex items-center gap-1 rounded-full border border-border bg-bg/90 px-2 py-0.5 text-xs font-medium text-pink"
+          >
             <Star className="h-3 w-3 fill-pink text-pink" aria-hidden="true" />
-            <span>{displayRating.toFixed(1)}</span>
+            <span>{userRating.toFixed(1)}</span>
+          </div>
+        ) : hasTmdbRating ? (
+          <div
+            aria-label={`TMDB rating ${rating.toFixed(1)}`}
+            className="hidden sm:flex absolute right-2 top-2 items-center rounded-full border border-border bg-bg/90 px-2 py-0.5 text-xs font-medium text-muted"
+          >
+            TMDB {rating.toFixed(1)}
           </div>
         ) : null}
       </div>

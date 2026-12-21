@@ -30,18 +30,35 @@ export function PersonaCard({
 
   return (
     <div className="rounded-card border border-border bg-surface p-5 space-y-4">
-      <div className="flex items-start gap-4">
-        <PersonaEmblem personaKey={persona.key} size={compact ? 'sm' : 'md'} />
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-teal">
-            Viewer Persona
-          </p>
-          <h2 className="font-display text-lg font-bold text-text md:text-xl">
-            {persona.name}
-          </h2>
-          <p className="text-sm text-muted">{persona.blurb}</p>
+      {compact ? (
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-2.5">
+            <PersonaEmblem personaKey={persona.key} size="sm" />
+            <p className="text-xs font-medium uppercase tracking-wider text-teal">
+              Viewer Persona
+            </p>
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold leading-snug text-text [overflow-wrap:normal]">
+              {persona.name}
+            </h2>
+            <p className="text-sm text-muted">{persona.blurb}</p>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex items-start gap-4">
+          <PersonaEmblem personaKey={persona.key} size="md" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="text-xs font-medium uppercase tracking-wider text-teal">
+              Viewer Persona
+            </p>
+            <h2 className="font-display text-lg font-bold text-text md:text-xl">
+              {persona.name}
+            </h2>
+            <p className="text-sm text-muted">{persona.blurb}</p>
+          </div>
+        </div>
+      )}
 
       {isNewcomer ? (
         <div className="space-y-2">

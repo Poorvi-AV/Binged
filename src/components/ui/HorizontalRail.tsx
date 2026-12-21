@@ -35,7 +35,7 @@ export function HorizontalRail({ ariaLabel, children }: HorizontalRailProps) {
 
       <div
         ref={trackRef}
-        className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 scroll-smooth"
+        className="rail-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 scroll-smooth"
       >
         {children}
       </div>
