@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Compass, Film, Pencil, User } from 'lucide-react';
+import { Compass, Film, Pencil, Upload, User } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorState } from '../components/ui/ErrorState';
@@ -313,12 +313,20 @@ export function WatchedPage() {
             description="Find something to watch."
             action={
               isOwnHistory ? (
-                <Link to="/search">
-                  <Button variant="secondary">
-                    <Compass className="h-4 w-4" aria-hidden="true" />
-                    Browse
-                  </Button>
-                </Link>
+                <div className="flex flex-wrap justify-center gap-3">
+                  <Link to="/search">
+                    <Button variant="secondary">
+                      <Compass className="h-4 w-4" aria-hidden="true" />
+                      Browse
+                    </Button>
+                  </Link>
+                  <Link to="/import">
+                    <Button variant="secondary">
+                      <Upload className="h-4 w-4" aria-hidden="true" />
+                      Import from Letterboxd
+                    </Button>
+                  </Link>
+                </div>
               ) : undefined
             }
           />

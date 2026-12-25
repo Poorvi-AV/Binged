@@ -198,12 +198,14 @@ async function tmdbFetch<T>(endpoint: string, params?: Record<string, string>): 
 
 export function searchMovies(
   query: string,
-  page = 1
+  page = 1,
+  year?: number | null
 ): Promise<TmdbPagedResponse<TmdbMovieSummary>> {
   return tmdbFetch<TmdbPagedResponse<TmdbMovieSummary>>('/search/movie', {
     query,
     page: String(page),
     include_adult: 'false',
+    ...(typeof year === 'number' ? { year: String(year) } : {}),
   });
 }
 

@@ -43,6 +43,9 @@ const StatsPage = lazy(() =>
 const ProfilePage = lazy(() =>
   import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage }))
 );
+const ImportPage = lazy(() =>
+  import('./pages/ImportPage').then((m) => ({ default: m.ImportPage }))
+);
 const NotFoundPage = lazy(() =>
   import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage }))
 );
@@ -83,6 +86,7 @@ function getPageTitle(pathname: string): string {
   if (pathname === '/lists') return 'Lists - Binged';
   if (pathname.startsWith('/lists/')) return 'List - Binged';
   if (pathname === '/stats') return 'Stats - Binged';
+  if (pathname === '/import') return 'Import - Binged';
   if (pathname.startsWith('/title/')) return 'Title - Binged';
   if (/^\/u\/[^/]+\/watched$/.test(pathname)) return 'Watched - Binged';
   if (pathname.startsWith('/u/')) return 'Profile - Binged';
@@ -153,6 +157,7 @@ export function App() {
                     <Route path="/lists" element={<ListsPage />} />
                     <Route path="/lists/:id" element={<ListDetailPage />} />
                     <Route path="/stats" element={<StatsPage />} />
+                    <Route path="/import" element={<ImportPage />} />
                     <Route path="/u/:username" element={<ProfilePage />} />
                     <Route
                       path="/u/:username/watched"

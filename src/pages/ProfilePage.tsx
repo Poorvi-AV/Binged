@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { History, Info, ListVideo, LogOut, Pencil, Sparkles, Star, User } from 'lucide-react';
+import { History, Info, ListVideo, LogOut, Pencil, Sparkles, Star, Upload, User } from 'lucide-react';
 import { AboutModal } from '../components/ui/AboutModal';
 import { Button } from '../components/ui/Button';
 import { Chip } from '../components/ui/Chip';
@@ -199,6 +199,13 @@ export function ProfilePage() {
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                   Edit profile
                 </Button>
+                <Link
+                  to="/import"
+                  className="inline-flex h-11 md:h-10 items-center justify-center gap-2 rounded-btn border border-border bg-surface-2 px-4 text-sm font-medium text-text transition-colors duration-150 ease-out hover:bg-surface"
+                >
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  Import from Letterboxd
+                </Link>
                 <Button
                   variant="secondary"
                   onClick={() => void signOut()}

@@ -76,6 +76,10 @@ export function Rating({
   const valueText = value !== null ? `${value.toFixed(1)} out of 5` : 'No rating';
 
   if (mode === 'display') {
+    if (value === null || value <= 0) {
+      return null;
+    }
+
     return (
       <div className="inline-flex items-center gap-1.5" aria-label={valueText}>
         <div className="flex items-center gap-0.5" aria-hidden="true">
