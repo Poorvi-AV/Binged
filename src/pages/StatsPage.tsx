@@ -272,6 +272,9 @@ export function StatsPage() {
             <p className="mt-2 text-xs text-muted">
               {summary.movieHours} h movies, {summary.seriesHours} h series
             </p>
+            <p className="mt-1 text-xs text-muted">
+              Hours include episodes of series you are still watching.
+            </p>
           </div>
 
           <PersonaCard

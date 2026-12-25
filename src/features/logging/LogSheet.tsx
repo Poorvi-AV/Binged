@@ -4,6 +4,8 @@ import { Button } from '../../components/ui/Button';
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog';
 import { Rating } from '../../components/ui/Rating';
 import { ResponsiveModal } from '../../components/ui/ResponsiveModal';
+import { SegmentedTabs, type TabOption } from '../../components/ui/SegmentedTabs';
+import type { WatchStatus } from '../../lib/database.types';
 import type { LogWithTitle } from '../../lib/logs';
 import {
   getLocalTodayString,
@@ -13,6 +15,11 @@ import {
 } from '../../lib/logValidation';
 import type { TitleInsert } from '../../lib/titleMapper';
 import { useDeleteLog, useSaveLog } from './hooks';
+
+const STATUS_TABS: TabOption<WatchStatus>[] = [
+  { value: 'watching', label: 'Watching' },
+  { value: 'completed', label: 'Completed' },
+];
 
 interface LogSheetProps {
   open: boolean;
@@ -38,6 +45,8 @@ export function LogSheet({
   const [watchedOn, setWatchedOn] = useState<string>(today);
   const [review, setReview] = useState<string>('');
   const [episodesWatched, setEpisodesWatched] = useState<number>(maxEpisodes ?? 0);
+  const [status, setStatus] = useState<WatchStatus>('completed');
+  const [statusOverridden, setStatusOverridden] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<LogValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -51,22 +60,35 @@ export function LogSheet({
     setFieldErrors({});
     setSubmitError(null);
     setConfirmOpen(false);
+    setStatusOverridden(false);
 
     if (existingLog) {
       setRating(existingLog.rating);
       setWatchedOn(existingLog.watched_on);
       setReview(existingLog.review ?? '');
       setEpisodesWatched(existingLog.episodes_watched ?? maxEpisodes ?? 0);
+      setStatus(isSeries ? existingLog.status : 'completed');
     } else {
       setRating(null);
       setWatchedOn(getLocalTodayString());
       setReview('');
       setEpisodesWatched(maxEpisodes ?? 0);
+      setStatus('completed');
     }
-  }, [open, existingLog, maxEpisodes]);
+  }, [open, existingLog, maxEpisodes, isSeries]);
+
+  const handleEpisodesChange = (nextCount: number) => {
+    setEpisodesWatched(nextCount);
+    setFieldErrors((prev) => ({ ...prev, episodesWatched: undefined }));
+
+    if (!isEditing && !statusOverridden && isSeries && maxEpisodes !== null) {
+      setStatus(nextCount < maxEpisodes ? 'watching' : 'completed');
+    }
+  };
 
   const performSave = () => {
     setSubmitError(null);
+    const effectiveStatus: WatchStatus = isSeries ? status : 'completed';
 
     const validation = validateLogInput(
       {
@@ -74,6 +96,7 @@ export function LogSheet({
         watchedOn,
         review,
         episodesWatched: isSeries ? episodesWatched : null,
+        status: effectiveStatus,
       },
       {
         type: titleInput.type,
@@ -95,6 +118,7 @@ export function LogSheet({
         review: review.trim() || null,
         watched_on: watchedOn,
         episodes_watched: isSeries ? episodesWatched : null,
+        status: effectiveStatus,
       },
       {
         onSuccess: () => {
@@ -136,12 +160,14 @@ export function LogSheet({
   };
 
   const stepEpisodes = (delta: number) => {
-    setEpisodesWatched((prev) => {
-      const next = prev + delta;
-      if (next < 0) return 0;
-      if (maxEpisodes !== null && next > maxEpisodes) return maxEpisodes;
-      return next;
-    });
+    const next = episodesWatched + delta;
+    if (next < 0) {
+      handleEpisodesChange(0);
+    } else if (maxEpisodes !== null && next > maxEpisodes) {
+      handleEpisodesChange(maxEpisodes);
+    } else {
+      handleEpisodesChange(next);
+    }
   };
 
   const scrollFocusedIntoView = (el: HTMLElement) => {
@@ -165,6 +191,28 @@ export function LogSheet({
               <Button type="button" variant="secondary" onClick={performSave}>
                 Retry
               </Button>
+            </div>
+          ) : null}
+
+          {/* Series only: Status */}
+          {isSeries ? (
+            <div className="space-y-1.5">
+              <span className="block text-sm font-medium text-text">Status</span>
+              <SegmentedTabs
+                options={STATUS_TABS}
+                value={status}
+                onChange={(next) => {
+                  setStatus(next);
+                  setStatusOverridden(true);
+                  setFieldErrors((prev) => ({ ...prev, status: undefined }));
+                }}
+                ariaLabel="Watch status"
+              />
+              {fieldErrors.status ? (
+                <p className="text-xs text-pink" role="alert">
+                  {fieldErrors.status}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -262,7 +310,15 @@ export function LogSheet({
                 {maxEpisodes !== null ? (
                   <button
                     type="button"
-                    onClick={() => setEpisodesWatched(maxEpisodes)}
+                    onClick={() => {
+                      setEpisodesWatched(maxEpisodes);
+                      setStatus('completed');
+                      setStatusOverridden(false);
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        episodesWatched: undefined,
+                      }));
+                    }}
                     className="min-h-[36px] rounded-btn px-2 text-xs font-medium text-teal hover:bg-surface-2"
                   >
                     All episodes ({maxEpisodes})
@@ -290,11 +346,7 @@ export function LogSheet({
                   onFocus={(e) => scrollFocusedIntoView(e.currentTarget)}
                   onChange={(e) => {
                     const parsed = Number.parseInt(e.target.value, 10);
-                    setEpisodesWatched(Number.isNaN(parsed) ? 0 : parsed);
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      episodesWatched: undefined,
-                    }));
+                    handleEpisodesChange(Number.isNaN(parsed) ? 0 : parsed);
                   }}
                   className="h-11 w-24 rounded-btn border border-border bg-surface-2 px-3 text-center text-base text-text focus:border-teal"
                 />

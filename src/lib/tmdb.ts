@@ -110,6 +110,11 @@ export interface TmdbSeriesDetails extends TmdbSeriesSummary {
   last_episode_to_air: {
     runtime: number | null;
   } | null;
+  next_episode_to_air?: {
+    air_date: string | null;
+    episode_number?: number;
+    season_number?: number;
+  } | null;
   number_of_seasons: number;
   number_of_episodes: number;
   seasons: TmdbSeason[];

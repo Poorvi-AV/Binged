@@ -1,4 +1,4 @@
-import type { Profile, Title } from '../../lib/database.types';
+import type { Profile, Title, WatchStatus } from '../../lib/database.types';
 import { supabase } from '../../lib/supabase';
 
 export function escapeIlikePattern(value: string): string {
@@ -211,6 +211,8 @@ export interface FriendFeedItem {
   title_id: number;
   rating: number | null;
   review: string | null;
+  status: WatchStatus;
+  episodes_watched: number | null;
   created_at: string;
   title: Title | null;
 }

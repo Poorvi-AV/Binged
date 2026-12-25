@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Film } from 'lucide-react';
 import { Chip } from '../../components/ui/Chip';
 import { Rating } from '../../components/ui/Rating';
+import { computeSeriesProgress } from '../../lib/progress';
 import { timeAgo } from '../../lib/timeAgo';
 import { tmdbImage } from '../../lib/tmdb';
 import type { FriendFeedItem } from './api';
@@ -21,11 +22,17 @@ export function FeedCard({ item }: FeedCardProps) {
     : '#';
   const posterUrl = title ? tmdbImage(title.poster_path, 'w185') : null;
   const hasReview = Boolean(item.review && item.review.trim().length > 0);
-  const actionVerb = hasReview
-    ? 'reviewed'
-    : item.rating !== null
-      ? 'rated'
-      : 'logged';
+  const isWatching = item.status === 'watching' && title?.type === 'series';
+  const actionVerb = isWatching
+    ? 'is watching'
+    : hasReview
+      ? 'reviewed'
+      : item.rating !== null
+        ? 'rated'
+        : 'logged';
+  const watchingProgress = isWatching
+    ? computeSeriesProgress(null, item.episodes_watched, title?.episode_count)
+    : null;
 
   const isLongReview = Boolean(item.review && item.review.length > 220);
 
@@ -95,7 +102,30 @@ export function FeedCard({ item }: FeedCardProps) {
               <Rating mode="display" value={item.rating} size="sm" />
             ) : null}
             {title?.type === 'series' ? <Chip>Series</Chip> : null}
+            {watchingProgress ? (
+              <span className="text-xs font-medium text-teal">
+                S{watchingProgress.season} E{watchingProgress.episode}
+              </span>
+            ) : null}
           </div>
+
+          {watchingProgress ? (
+            <div
+              role="progressbar"
+              aria-label={`${title?.name ?? 'Series'} progress`}
+              aria-valuenow={watchingProgress.watched}
+              aria-valuemin={0}
+              aria-valuemax={
+                watchingProgress.total > 0 ? watchingProgress.total : undefined
+              }
+              className="h-1.5 max-w-xs overflow-hidden rounded-full bg-surface-2"
+            >
+              <div
+                className="h-full rounded-full bg-teal"
+                style={{ width: `${watchingProgress.percent}%` }}
+              />
+            </div>
+          ) : null}
 
           {hasReview ? (
             <div className="space-y-1">

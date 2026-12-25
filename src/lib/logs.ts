@@ -1,4 +1,10 @@
-import type { Profile, Title, TitleType, WatchLog } from './database.types';
+import type {
+  Profile,
+  Title,
+  TitleType,
+  WatchLog,
+  WatchStatus,
+} from './database.types';
 import { supabase } from './supabase';
 
 export interface LogWithTitle extends WatchLog {
@@ -81,12 +87,14 @@ export async function getUserLogsPage(
   options?: {
     sort?: WatchedSort;
     genre?: string | null;
+    status?: 'all' | WatchStatus;
     pageSize?: number;
   }
 ): Promise<{ items: LogWithTitle[]; hasMore: boolean }> {
   const pageSize = options?.pageSize ?? 20;
   const sort = options?.sort ?? 'recent';
   const genre = options?.genre ?? null;
+  const status = options?.status ?? 'all';
   const from = page * pageSize;
   const to = from + pageSize; // fetch one extra to detect hasMore
 
@@ -98,6 +106,10 @@ export async function getUserLogsPage(
 
   if (genre && genre !== 'All') {
     query = query.contains('title.genres', [genre]);
+  }
+
+  if (type === 'series' && status !== 'all') {
+    query = query.eq('status', status);
   }
 
   if (sort === 'rating') {
@@ -172,6 +184,26 @@ export async function getUserRatedLogs(
   return (data ?? []) as LogWithTitle[];
 }
 
+export async function getUserWatchingSeries(
+  userId: string,
+  limit = 10
+): Promise<LogWithTitle[]> {
+  const { data, error } = await supabase
+    .from('watch_logs')
+    .select('*, title:titles!inner(*)')
+    .eq('user_id', userId)
+    .eq('title.type', 'series')
+    .eq('status', 'watching')
+    .order('updated_at', { ascending: false })
+    .limit(limit);
+
+  if (error) {
+    throw error;
+  }
+
+  return (data ?? []) as LogWithTitle[];
+}
+
 export async function upsertWatchLog(payload: {
   user_id: string;
   title_id: number;
@@ -179,10 +211,32 @@ export async function upsertWatchLog(payload: {
   review: string | null;
   watched_on: string;
   episodes_watched: number | null;
+  status: WatchStatus;
 }): Promise<LogWithTitle> {
   const { data, error } = await supabase
     .from('watch_logs')
     .upsert(payload, { onConflict: 'user_id,title_id' })
+    .select('*, title:titles!inner(*)')
+    .single();
+
+  if (error) {
+    throw error;
+  }
+
+  return data as LogWithTitle;
+}
+
+export async function updateWatchLogProgress(
+  logId: string,
+  updates: {
+    episodes_watched?: number;
+    status?: WatchStatus;
+  }
+): Promise<LogWithTitle> {
+  const { data, error } = await supabase
+    .from('watch_logs')
+    .update(updates)
+    .eq('id', logId)
     .select('*, title:titles!inner(*)')
     .single();
 

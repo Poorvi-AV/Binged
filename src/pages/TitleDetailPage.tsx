@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Check,
+  CheckCircle2,
   ExternalLink,
   Film,
   ListPlus,
@@ -33,9 +34,15 @@ import { WhereToWatch } from '../features/discovery/WhereToWatch';
 import { AddToListModal } from '../features/lists/AddToListModal';
 import { useListsContaining, useMyCollections } from '../features/lists/hooks';
 import { LogSheet } from '../features/logging/LogSheet';
-import { useMyLog, useMyLogKeys } from '../features/logging/hooks';
+import {
+  useIncrementEpisode,
+  useMarkCompleted,
+  useMyLog,
+  useMyLogKeys,
+} from '../features/logging/hooks';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { formatFriendlyDate } from '../lib/date';
+import { computeSeriesProgress } from '../lib/progress';
 import {
   getStoredRegion,
   groupProviders,
@@ -147,6 +154,8 @@ export function TitleDetailPage() {
     myLogQuery.data?.title_id;
   const myCollectionsQuery = useMyCollections(validType ? type : 'movie');
   const listsContainingQuery = useListsContaining(localTitleId);
+  const incrementMutation = useIncrementEpisode();
+  const markCompletedMutation = useMarkCompleted();
 
   // Cache title in the background without blocking render
   useEffect(() => {
@@ -398,11 +407,15 @@ export function TitleDetailPage() {
             ) : null}
 
             {existingLog ? (
-              <div className="rounded-card border border-border bg-surface p-4 space-y-2">
+              <div className="rounded-card border border-border bg-surface p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-medium text-teal">
                     <Check className="h-4 w-4" aria-hidden="true" />
-                    <span>Logged on {formatFriendlyDate(existingLog.watched_on)}</span>
+                    <span>
+                      {existingLog.status === 'watching'
+                        ? 'Currently watching'
+                        : `Logged on ${formatFriendlyDate(existingLog.watched_on)}`}
+                    </span>
                     {type === 'series' && existingLog.episodes_watched !== null ? (
                       <span className="text-muted">
                         · {existingLog.episodes_watched} ep
@@ -411,6 +424,109 @@ export function TitleDetailPage() {
                   </div>
                   <Rating mode="display" value={existingLog.rating} size="sm" />
                 </div>
+
+                {series && existingLog.status === 'watching'
+                  ? (() => {
+                      const progress = computeSeriesProgress(
+                        series.seasons,
+                        existingLog.episodes_watched,
+                        series.number_of_episodes
+                      );
+                      const canIncrement =
+                        progress.total === 0 ||
+                        progress.watched < progress.total;
+
+                      return (
+                        <div className="space-y-2.5 border-t border-border pt-3">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-teal">
+                              S{progress.season} E{progress.episode}
+                            </span>
+                            <span className="text-muted">
+                              {progress.total > 0
+                                ? `${progress.watched} of ${progress.total} episodes`
+                                : `${progress.watched} episodes`}
+                            </span>
+                          </div>
+                          <div
+                            role="progressbar"
+                            aria-label={`${titleName} progress`}
+                            aria-valuenow={progress.watched}
+                            aria-valuemin={0}
+                            aria-valuemax={
+                              progress.total > 0 ? progress.total : undefined
+                            }
+                            className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
+                          >
+                            <div
+                              className="h-full rounded-full bg-teal transition-all duration-200 ease-out"
+                              style={{ width: `${progress.percent}%` }}
+                            />
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            <Button
+                              variant="secondary"
+                              disabled={!canIncrement}
+                              isLoading={incrementMutation.isPending}
+                              loadingLabel="Saving..."
+                              onClick={() =>
+                                incrementMutation.mutate(
+                                  {
+                                    logId: existingLog.id,
+                                    tmdbId: series.id,
+                                    nextEpisodes: progress.watched + 1,
+                                  },
+                                  {
+                                    onError: (err) =>
+                                      showToast(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Failed to update episode.'
+                                      ),
+                                  }
+                                )
+                              }
+                            >
+                              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                              +1 episode
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              isLoading={markCompletedMutation.isPending}
+                              loadingLabel="Saving..."
+                              onClick={() =>
+                                markCompletedMutation.mutate(
+                                  {
+                                    logId: existingLog.id,
+                                    tmdbId: series.id,
+                                  },
+                                  {
+                                    onSuccess: () =>
+                                      showToast(
+                                        `Marked ${titleName} as completed`
+                                      ),
+                                    onError: (err) =>
+                                      showToast(
+                                        err instanceof Error
+                                          ? err.message
+                                          : 'Failed to mark completed.'
+                                      ),
+                                  }
+                                )
+                              }
+                            >
+                              <CheckCircle2
+                                className="h-3.5 w-3.5 text-teal"
+                                aria-hidden="true"
+                              />
+                              Mark as completed
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })()
+                  : null}
+
                 {existingLog.review ? (
                   <p className="line-clamp-2 text-sm text-muted">
                     {existingLog.review}

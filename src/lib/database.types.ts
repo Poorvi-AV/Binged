@@ -1,4 +1,5 @@
 export type TitleType = 'movie' | 'series';
+export type WatchStatus = 'watching' | 'completed';
 export type CollectionKind = 'custom' | 'auto_genre' | 'auto_language';
 export type ReportTargetType = 'comment' | 'review' | 'profile';
 
@@ -90,6 +91,8 @@ export interface Database {
           review: string | null;
           watched_on: string;
           episodes_watched: number | null;
+          status: WatchStatus;
+          updated_at: string;
           created_at: string;
         };
         Insert: {
@@ -100,6 +103,8 @@ export interface Database {
           review?: string | null;
           watched_on?: string;
           episodes_watched?: number | null;
+          status?: WatchStatus;
+          updated_at?: string;
           created_at?: string;
         };
         Update: {
@@ -110,6 +115,8 @@ export interface Database {
           review?: string | null;
           watched_on?: string;
           episodes_watched?: number | null;
+          status?: WatchStatus;
+          updated_at?: string;
           created_at?: string;
         };
         Relationships: [
@@ -331,6 +338,8 @@ export interface Database {
           title_id: number;
           rating: number | null;
           review: string | null;
+          status: WatchStatus;
+          episodes_watched: number | null;
           created_at: string;
         }[];
       };

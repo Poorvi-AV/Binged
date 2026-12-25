@@ -13,6 +13,7 @@ import {
   useFriendFeed,
   usePeopleToFollow,
 } from '../features/social/hooks';
+import { ContinueWatchingRail } from '../features/logging/ContinueWatchingRail';
 import { PersonaCard } from '../features/stats/PersonaCard';
 import { useStatsData } from '../features/stats/hooks';
 import { useAuth } from '../hooks/useAuth';
@@ -70,6 +71,8 @@ export function HomePage() {
           <Button>Find a title</Button>
         </Link>
       </div>
+
+      <ContinueWatchingRail onToast={showToast} />
 
       <div className="grid grid-cols-1 gap-8 min-[1200px]:grid-cols-[minmax(0,1fr)_300px]">
         <section aria-label="Friend activity feed" className="space-y-4">

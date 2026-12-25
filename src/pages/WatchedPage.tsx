@@ -15,9 +15,10 @@ import {
   useUserLogs,
 } from '../features/logging/hooks';
 import { useAuth } from '../hooks/useAuth';
-import type { TitleType } from '../lib/database.types';
+import type { TitleType, WatchStatus } from '../lib/database.types';
 import { formatFriendlyDate } from '../lib/date';
 import type { LogWithTitle, WatchedSort } from '../lib/logs';
+import { computeSeriesProgress } from '../lib/progress';
 import type { TitleInsert } from '../lib/titleMapper';
 import { tmdbImage } from '../lib/tmdb';
 
@@ -36,6 +37,17 @@ function parseSort(raw: string | null): WatchedSort {
   if (raw === 'rating' || raw === 'title') return raw;
   return 'recent';
 }
+
+function parseStatus(raw: string | null): 'all' | WatchStatus {
+  if (raw === 'watching' || raw === 'completed') return raw;
+  return 'all';
+}
+
+const STATUS_FILTERS: { value: 'all' | WatchStatus; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'watching', label: 'Watching' },
+  { value: 'completed', label: 'Completed' },
+];
 
 function toTitleInsert(log: LogWithTitle): TitleInsert {
   return {
@@ -64,6 +76,8 @@ export function WatchedPage() {
     searchParams.get('type') === 'series' ? 'series' : 'movie';
   const activeSort = parseSort(searchParams.get('sort'));
   const activeGenre = searchParams.get('genre') ?? 'All';
+  const activeStatus: 'all' | WatchStatus =
+    activeType === 'series' ? parseStatus(searchParams.get('status')) : 'all';
 
   const isViewingOther = Boolean(username && username !== myProfile?.username);
   const otherProfileQuery = useProfileByUsername(
@@ -85,7 +99,8 @@ export function WatchedPage() {
     targetUserId,
     activeType,
     activeSort,
-    activeGenre === 'All' ? null : activeGenre
+    activeGenre === 'All' ? null : activeGenre,
+    activeStatus
   );
 
   const updateParams = (updates: Record<string, string | null>) => {
@@ -167,7 +182,7 @@ export function WatchedPage() {
             options={TYPE_TABS}
             value={activeType}
             onChange={(nextType) =>
-              updateParams({ type: nextType, genre: null })
+              updateParams({ type: nextType, genre: null, status: null })
             }
             ariaLabel="Watched type"
           />
@@ -191,6 +206,38 @@ export function WatchedPage() {
           </div>
         </div>
       </header>
+
+      {/* Status filter chips (Series only) */}
+      {activeType === 'series' ? (
+        <div
+          role="group"
+          aria-label="Filter by watch status"
+          className="flex flex-wrap gap-2"
+        >
+          {STATUS_FILTERS.map((opt) => {
+            const isSelected = activeStatus === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() =>
+                  updateParams({
+                    status: opt.value === 'all' ? null : opt.value,
+                  })
+                }
+                className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors duration-150 ease-out ${
+                  isSelected
+                    ? 'border-teal bg-teal text-bg'
+                    : 'border-border bg-surface-2 text-text hover:border-teal'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {/* Genre filter chips */}
       {genres.length > 1 ? (
@@ -326,10 +373,45 @@ export function WatchedPage() {
                       {log.title.type === 'series' &&
                       log.episodes_watched !== null ? (
                         <span className="text-xs text-teal">
-                          {log.episodes_watched} episodes
+                          {log.title.episode_count
+                            ? `${log.episodes_watched} / ${log.title.episode_count} episodes`
+                            : `${log.episodes_watched} episodes`}
+                        </span>
+                      ) : null}
+                      {log.title.type === 'series' &&
+                      log.status === 'watching' ? (
+                        <span className="text-xs font-medium text-pink">
+                          Watching
                         </span>
                       ) : null}
                     </div>
+
+                    {log.title.type === 'series' && log.status === 'watching'
+                      ? (() => {
+                          const progress = computeSeriesProgress(
+                            null,
+                            log.episodes_watched,
+                            log.title.episode_count
+                          );
+                          return (
+                            <div
+                              role="progressbar"
+                              aria-label={`${log.title.name} progress`}
+                              aria-valuenow={progress.watched}
+                              aria-valuemin={0}
+                              aria-valuemax={
+                                progress.total > 0 ? progress.total : undefined
+                              }
+                              className="h-1.5 max-w-xs overflow-hidden rounded-full bg-surface-2"
+                            >
+                              <div
+                                className="h-full rounded-full bg-teal"
+                                style={{ width: `${progress.percent}%` }}
+                              />
+                            </div>
+                          );
+                        })()
+                      : null}
 
                     {log.review ? (
                       <p className="line-clamp-2 text-sm text-muted">

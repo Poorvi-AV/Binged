@@ -90,4 +90,33 @@ describe('validateLogInput', () => {
     expect(negative.valid).toBe(false);
     expect(negative.errors.episodesWatched).toBe('Episodes watched must be 0 or more.');
   });
+
+  it('rejects watching status for movies and allows it for series', () => {
+    const movieWatching = validateLogInput(
+      {
+        rating: null,
+        watchedOn: '2026-12-20',
+        review: '',
+        episodesWatched: null,
+        status: 'watching',
+      },
+      { type: 'movie', episodeCount: null, today: '2026-12-20' }
+    );
+    expect(movieWatching.valid).toBe(false);
+    expect(movieWatching.errors.status).toBe(
+      'Only series can be marked as watching.'
+    );
+
+    const seriesWatching = validateLogInput(
+      {
+        rating: 4,
+        watchedOn: '2026-12-20',
+        review: '',
+        episodesWatched: 3,
+        status: 'watching',
+      },
+      { type: 'series', episodeCount: 10, today: '2026-12-20' }
+    );
+    expect(seriesWatching.valid).toBe(true);
+  });
 });

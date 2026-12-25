@@ -1,4 +1,4 @@
-import type { TitleType } from './database.types';
+import type { TitleType, WatchStatus } from './database.types';
 
 export const REVIEW_MAX_LENGTH = 500;
 
@@ -7,6 +7,7 @@ export interface LogInput {
   watchedOn: string;
   review: string;
   episodesWatched: number | null;
+  status?: WatchStatus;
 }
 
 export interface LogValidationOptions {
@@ -20,6 +21,7 @@ export interface LogValidationErrors {
   watchedOn?: string;
   review?: string;
   episodesWatched?: string;
+  status?: string;
 }
 
 export function getLocalTodayString(date: Date = new Date()): string {
@@ -35,6 +37,13 @@ export function validateLogInput(
 ): { valid: boolean; errors: LogValidationErrors } {
   const errors: LogValidationErrors = {};
   const today = options.today ?? getLocalTodayString();
+  const status = input.status ?? 'completed';
+
+  if (status !== 'watching' && status !== 'completed') {
+    errors.status = 'Invalid watch status.';
+  } else if (options.type === 'movie' && status === 'watching') {
+    errors.status = 'Only series can be marked as watching.';
+  }
 
   if (input.rating !== null) {
     const inRange = input.rating >= 0.5 && input.rating <= 5;

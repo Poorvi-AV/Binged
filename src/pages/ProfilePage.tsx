@@ -16,6 +16,7 @@ import {
   useProfileByUsername,
   useUserLogCounts,
   useUserRatedLogs,
+  useUserWatchingSeries,
 } from '../features/logging/hooks';
 import { EditProfileModal } from '../features/profile/EditProfileModal';
 import { FollowButton } from '../features/social/FollowButton';
@@ -25,6 +26,7 @@ import { useAuth } from '../hooks/useAuth';
 import type { TitleType } from '../lib/database.types';
 import { buildGenreShelves } from '../lib/genreShelves';
 import { getPersonaMeta } from '../lib/persona';
+import { computeSeriesProgress } from '../lib/progress';
 
 const SHELF_TABS: TabOption<TitleType>[] = [
   { value: 'movie', label: 'Movies' },
@@ -71,6 +73,10 @@ export function ProfilePage() {
   const countsQuery = useUserLogCounts(profile?.id);
   const followCountsQuery = useFollowCounts(profile?.id);
   const ratedLogsQuery = useUserRatedLogs(profile?.id, activeTab);
+  const watchingSeriesQuery = useUserWatchingSeries(
+    activeTab === 'series' ? profile?.id : undefined,
+    6
+  );
   const collectionsQuery = useUserCollections(profile?.id, activeTab);
 
   const isOwnProfile = Boolean(
@@ -268,6 +274,61 @@ export function ProfilePage() {
           ariaLabel="Profile content type"
         />
       </div>
+
+      {/* Currently watching strip (Series tab only, read-only) */}
+      {activeTab === 'series' && (watchingSeriesQuery.data ?? []).length > 0 ? (
+        <section aria-label="Currently watching" className="space-y-3">
+          <h2 className="font-display text-lg font-bold text-text md:text-xl">
+            Currently watching
+          </h2>
+          <div className="flex flex-wrap gap-3">
+            {(watchingSeriesQuery.data ?? []).map((item) => {
+              const progress = computeSeriesProgress(
+                null,
+                item.episodes_watched,
+                item.title.episode_count
+              );
+              return (
+                <div
+                  key={item.id}
+                  className="w-[120px] shrink-0 space-y-1.5 md:w-[150px]"
+                >
+                  <PosterCard
+                    tmdbId={item.title.tmdb_id}
+                    type="series"
+                    title={item.title.name}
+                    posterPath={item.title.poster_path}
+                    releaseYear={item.title.release_year}
+                    watched
+                    hideWatchedCheck
+                    userRating={item.rating}
+                  />
+                  <div
+                    role="progressbar"
+                    aria-label={`${item.title.name} progress`}
+                    aria-valuenow={progress.watched}
+                    aria-valuemin={0}
+                    aria-valuemax={
+                      progress.total > 0 ? progress.total : undefined
+                    }
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
+                  >
+                    <div
+                      className="h-full rounded-full bg-teal"
+                      style={{ width: `${progress.percent}%` }}
+                    />
+                  </div>
+                  <p className="text-xs text-muted">
+                    {progress.total > 0
+                      ? `${progress.watched}/${progress.total} ep`
+                      : `${progress.watched} ep`}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ) : null}
 
       {/* Top by genre */}
       <section aria-label="Top by genre" className="space-y-6">
