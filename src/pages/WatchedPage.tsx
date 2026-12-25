@@ -209,63 +209,69 @@ export function WatchedPage() {
 
       {/* Status filter chips (Series only) */}
       {activeType === 'series' ? (
-        <div
-          role="group"
-          aria-label="Filter by watch status"
-          className="flex flex-wrap gap-2"
-        >
-          {STATUS_FILTERS.map((opt) => {
-            const isSelected = activeStatus === opt.value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() =>
-                  updateParams({
-                    status: opt.value === 'all' ? null : opt.value,
-                  })
-                }
-                className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors duration-150 ease-out ${
-                  isSelected
-                    ? 'border-teal bg-teal text-bg'
-                    : 'border-border bg-surface-2 text-text hover:border-teal'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted">Status</span>
+          <div
+            role="group"
+            aria-label="Filter by watch status"
+            className="flex flex-wrap gap-2"
+          >
+            {STATUS_FILTERS.map((opt) => {
+              const isSelected = activeStatus === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    updateParams({
+                      status: opt.value === 'all' ? null : opt.value,
+                    })
+                  }
+                  className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors duration-150 ease-out ${
+                    isSelected
+                      ? 'border-pink bg-pink text-bg'
+                      : 'border-border bg-surface-2 text-text hover:border-teal'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
       {/* Genre filter chips */}
       {genres.length > 1 ? (
-        <div
-          role="group"
-          aria-label="Filter by genre"
-          className="flex gap-2 overflow-x-auto pb-1"
-        >
-          {genres.map((genre) => {
-            const isSelected = activeGenre === genre;
-            return (
-              <button
-                key={genre}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() =>
-                  updateParams({ genre: genre === 'All' ? null : genre })
-                }
-                className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors duration-150 ease-out ${
-                  isSelected
-                    ? 'border-pink bg-pink text-bg'
-                    : 'border-border bg-surface-2 text-text hover:border-teal'
-                }`}
-              >
-                {genre}
-              </button>
-            );
-          })}
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 text-xs font-medium text-muted">Genre</span>
+          <div
+            role="group"
+            aria-label="Filter by genre"
+            className="flex gap-2 overflow-x-auto pb-1"
+          >
+            {genres.map((genre) => {
+              const isSelected = activeGenre === genre;
+              return (
+                <button
+                  key={genre}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    updateParams({ genre: genre === 'All' ? null : genre })
+                  }
+                  className={`min-h-[36px] shrink-0 rounded-full border px-3.5 text-xs font-medium transition-colors duration-150 ease-out ${
+                    isSelected
+                      ? 'border-pink bg-pink text-bg'
+                      : 'border-border bg-surface-2 text-text hover:border-teal'
+                  }`}
+                >
+                  {genre}
+                </button>
+              );
+            })}
+          </div>
         </div>
       ) : null}
 
@@ -369,7 +375,9 @@ export function WatchedPage() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
-                      <Rating mode="display" value={log.rating} size="sm" />
+                      {log.rating !== null ? (
+                        <Rating mode="display" value={log.rating} size="sm" />
+                      ) : null}
                       {log.title.type === 'series' &&
                       log.episodes_watched !== null ? (
                         <span className="text-xs text-teal">

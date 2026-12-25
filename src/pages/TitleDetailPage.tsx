@@ -44,6 +44,13 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import { formatFriendlyDate } from '../lib/date';
 import { computeSeriesProgress } from '../lib/progress';
 import {
+  getRealSeasons,
+  incrementNext,
+  mapTotal,
+  summarize,
+  toSeasonMap,
+} from '../lib/seasons';
+import {
   getStoredRegion,
   groupProviders,
   isStreamable,
@@ -427,65 +434,161 @@ export function TitleDetailPage() {
 
                 {series && existingLog.status === 'watching'
                   ? (() => {
-                      const progress = computeSeriesProgress(
-                        series.seasons,
+                      const realSeasons = getRealSeasons(series.seasons);
+                      const hasSeasons = realSeasons.length > 0;
+                      const currentMap = hasSeasons
+                        ? existingLog.season_episodes ??
+                          toSeasonMap(
+                            realSeasons,
+                            existingLog.episodes_watched ?? 0
+                          )
+                        : null;
+                      const seasonSummary =
+                        hasSeasons && currentMap
+                          ? summarize(currentMap, realSeasons)
+                          : null;
+
+                      const fallback = computeSeriesProgress(
+                        null,
                         existingLog.episodes_watched,
                         series.number_of_episodes
                       );
-                      const canIncrement =
-                        progress.total === 0 ||
-                        progress.watched < progress.total;
+
+                      const watched = seasonSummary
+                        ? seasonSummary.watched
+                        : fallback.watched;
+                      const total = seasonSummary
+                        ? seasonSummary.total
+                        : fallback.total;
+                      const percent = seasonSummary
+                        ? seasonSummary.percent
+                        : fallback.percent;
+                      const currentSeason = seasonSummary
+                        ? seasonSummary.currentSeason
+                        : fallback.season;
+                      const currentEpisode = seasonSummary
+                        ? seasonSummary.currentEpisode
+                        : fallback.episode;
+                      const isUpToDate = seasonSummary
+                        ? seasonSummary.isUpToDate
+                        : fallback.isUpToDate;
+                      const canIncrement = total === 0 || watched < total;
+
+                      const handlePlusOne = () => {
+                        if (!canIncrement) {
+                          showToast('You are up to date');
+                          return;
+                        }
+                        if (hasSeasons && currentMap) {
+                          const nextMap = incrementNext(currentMap, realSeasons);
+                          if (nextMap === currentMap) {
+                            showToast('You are up to date');
+                            return;
+                          }
+                          incrementMutation.mutate(
+                            {
+                              logId: existingLog.id,
+                              tmdbId: series.id,
+                              nextEpisodes: mapTotal(nextMap),
+                              nextSeasonEpisodes: nextMap,
+                            },
+                            {
+                              onError: (err) =>
+                                showToast(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'Failed to update episode.'
+                                ),
+                            }
+                          );
+                          return;
+                        }
+
+                        incrementMutation.mutate(
+                          {
+                            logId: existingLog.id,
+                            tmdbId: series.id,
+                            nextEpisodes: watched + 1,
+                          },
+                          {
+                            onError: (err) =>
+                              showToast(
+                                err instanceof Error
+                                  ? err.message
+                                  : 'Failed to update episode.'
+                              ),
+                          }
+                        );
+                      };
 
                       return (
                         <div className="space-y-2.5 border-t border-border pt-3">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-medium text-teal">
-                              S{progress.season} E{progress.episode}
+                              S{currentSeason} E{currentEpisode}
+                              {total > 0
+                                ? `, ${watched} of ${total} episodes`
+                                : `, ${watched} episodes`}
                             </span>
-                            <span className="text-muted">
-                              {progress.total > 0
-                                ? `${progress.watched} of ${progress.total} episodes`
-                                : `${progress.watched} episodes`}
-                            </span>
+                            {isUpToDate ? (
+                              <span className="text-teal">Up to date</span>
+                            ) : null}
                           </div>
-                          <div
-                            role="progressbar"
-                            aria-label={`${titleName} progress`}
-                            aria-valuenow={progress.watched}
-                            aria-valuemin={0}
-                            aria-valuemax={
-                              progress.total > 0 ? progress.total : undefined
-                            }
-                            className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
-                          >
+
+                          {seasonSummary && seasonSummary.segments.length > 0 ? (
+                            <div>
+                              <div className="flex gap-1">
+                                {seasonSummary.segments.map((seg) => {
+                                  const segPct =
+                                    seg.count > 0
+                                      ? Math.round((seg.watched / seg.count) * 100)
+                                      : 0;
+                                  return (
+                                    <div
+                                      key={seg.season}
+                                      title={`Season ${seg.season}: ${seg.watched} of ${seg.count}`}
+                                      className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2"
+                                    >
+                                      <div
+                                        className="h-full rounded-full bg-teal transition-all duration-200 ease-out"
+                                        style={{ width: `${segPct}%` }}
+                                      />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              <div className="sr-only">
+                                {seasonSummary.segments
+                                  .map(
+                                    (seg) =>
+                                      `Season ${seg.season}: ${seg.watched} of ${seg.count}`
+                                  )
+                                  .join(', ')}
+                              </div>
+                            </div>
+                          ) : (
                             <div
-                              className="h-full rounded-full bg-teal transition-all duration-200 ease-out"
-                              style={{ width: `${progress.percent}%` }}
-                            />
-                          </div>
+                              role="progressbar"
+                              aria-label={`${titleName} progress`}
+                              aria-valuenow={watched}
+                              aria-valuemin={0}
+                              aria-valuemax={total > 0 ? total : undefined}
+                              className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
+                            >
+                              <div
+                                className="h-full rounded-full bg-teal transition-all duration-200 ease-out"
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                          )}
+
                           <div className="flex flex-wrap items-center gap-2 pt-1">
                             <Button
                               variant="secondary"
                               disabled={!canIncrement}
                               isLoading={incrementMutation.isPending}
                               loadingLabel="Saving..."
-                              onClick={() =>
-                                incrementMutation.mutate(
-                                  {
-                                    logId: existingLog.id,
-                                    tmdbId: series.id,
-                                    nextEpisodes: progress.watched + 1,
-                                  },
-                                  {
-                                    onError: (err) =>
-                                      showToast(
-                                        err instanceof Error
-                                          ? err.message
-                                          : 'Failed to update episode.'
-                                      ),
-                                  }
-                                )
-                              }
+                              onClick={handlePlusOne}
                             >
                               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                               +1 episode
@@ -620,6 +723,7 @@ export function TitleDetailPage() {
         onClose={() => setLogSheetOpen(false)}
         titleInput={titleInsert}
         existingLog={existingLog}
+        seasons={series?.seasons}
         onSuccess={(msg) => showToast(msg)}
       />
 

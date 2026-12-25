@@ -91,6 +91,7 @@ export interface Database {
           review: string | null;
           watched_on: string;
           episodes_watched: number | null;
+          season_episodes: Record<string, number> | null;
           status: WatchStatus;
           updated_at: string;
           created_at: string;
@@ -103,6 +104,7 @@ export interface Database {
           review?: string | null;
           watched_on?: string;
           episodes_watched?: number | null;
+          season_episodes?: Record<string, number> | null;
           status?: WatchStatus;
           updated_at?: string;
           created_at?: string;
@@ -115,6 +117,7 @@ export interface Database {
           review?: string | null;
           watched_on?: string;
           episodes_watched?: number | null;
+          season_episodes?: Record<string, number> | null;
           status?: WatchStatus;
           updated_at?: string;
           created_at?: string;

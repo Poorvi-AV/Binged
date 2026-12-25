@@ -173,6 +173,7 @@ export function useSaveLog() {
       review: string | null;
       watched_on: string;
       episodes_watched: number | null;
+      season_episodes: Record<string, number> | null;
       status: WatchStatus;
     }) => {
       if (!user) {
@@ -189,6 +190,7 @@ export function useSaveLog() {
         review: params.review,
         watched_on: params.watched_on,
         episodes_watched: isSeries ? params.episodes_watched : null,
+        season_episodes: isSeries ? params.season_episodes : null,
         status: isSeries ? params.status : 'completed',
       });
     },
@@ -212,9 +214,13 @@ export function useIncrementEpisode() {
       logId: string;
       tmdbId: number;
       nextEpisodes: number;
+      nextSeasonEpisodes?: Record<string, number> | null;
     }) =>
       updateWatchLogProgress(params.logId, {
         episodes_watched: params.nextEpisodes,
+        ...(params.nextSeasonEpisodes !== undefined
+          ? { season_episodes: params.nextSeasonEpisodes }
+          : {}),
       }),
     onMutate: async (variables) => {
       const cwKey = ['watchingSeries', user?.id, 10];
@@ -233,7 +239,13 @@ export function useIncrementEpisode() {
           cwKey,
           prevCw.map((item) =>
             item.id === variables.logId
-              ? { ...item, episodes_watched: variables.nextEpisodes }
+              ? {
+                  ...item,
+                  episodes_watched: variables.nextEpisodes,
+                  ...(variables.nextSeasonEpisodes !== undefined
+                    ? { season_episodes: variables.nextSeasonEpisodes }
+                    : {}),
+                }
               : item
           )
         );
@@ -243,6 +255,9 @@ export function useIncrementEpisode() {
         queryClient.setQueryData<LogWithTitle>(logKey, {
           ...prevLog,
           episodes_watched: variables.nextEpisodes,
+          ...(variables.nextSeasonEpisodes !== undefined
+            ? { season_episodes: variables.nextSeasonEpisodes }
+            : {}),
         });
       }
 

@@ -119,4 +119,41 @@ describe('validateLogInput', () => {
     );
     expect(seriesWatching.valid).toBe(true);
   });
+
+  it('validates seasonEpisodes for series and rejects it for movies', () => {
+    const movieWithSeasons = validateLogInput(
+      {
+        rating: 4,
+        watchedOn: '2026-12-20',
+        review: '',
+        episodesWatched: null,
+        seasonEpisodes: { '1': 2 },
+      },
+      { type: 'movie', episodeCount: null, today: '2026-12-20' }
+    );
+    expect(movieWithSeasons.valid).toBe(false);
+    expect(movieWithSeasons.errors.seasonEpisodes).toBe(
+      'Movies cannot have season episode counts.'
+    );
+
+    const outOfRange = validateLogInput(
+      {
+        rating: 4,
+        watchedOn: '2026-12-20',
+        review: '',
+        episodesWatched: 12,
+        seasonEpisodes: { '1': 12 },
+      },
+      {
+        type: 'series',
+        episodeCount: 10,
+        seasons: [{ season_number: 1, episode_count: 10 }],
+        today: '2026-12-20',
+      }
+    );
+    expect(outOfRange.valid).toBe(false);
+    expect(outOfRange.errors.seasonEpisodes).toBe(
+      'Season 1 cannot exceed 10 episodes.'
+    );
+  });
 });

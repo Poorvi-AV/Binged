@@ -1,4 +1,5 @@
 import type { TitleType, WatchStatus } from './database.types';
+import type { SeasonInfo, SeasonMap } from './seasons';
 
 export const REVIEW_MAX_LENGTH = 500;
 
@@ -7,12 +8,14 @@ export interface LogInput {
   watchedOn: string;
   review: string;
   episodesWatched: number | null;
+  seasonEpisodes?: SeasonMap | null;
   status?: WatchStatus;
 }
 
 export interface LogValidationOptions {
   type: TitleType;
   episodeCount: number | null;
+  seasons?: SeasonInfo[];
   today?: string;
 }
 
@@ -21,6 +24,7 @@ export interface LogValidationErrors {
   watchedOn?: string;
   review?: string;
   episodesWatched?: string;
+  seasonEpisodes?: string;
   status?: string;
 }
 
@@ -45,6 +49,10 @@ export function validateLogInput(
     errors.status = 'Only series can be marked as watching.';
   }
 
+  if (options.type === 'movie' && input.seasonEpisodes != null) {
+    errors.seasonEpisodes = 'Movies cannot have season episode counts.';
+  }
+
   if (input.rating !== null) {
     const inRange = input.rating >= 0.5 && input.rating <= 5;
     const isHalfStep = Math.round(input.rating * 2) === input.rating * 2;
@@ -64,10 +72,34 @@ export function validateLogInput(
   }
 
   if (options.type === 'series') {
+    if (input.seasonEpisodes != null) {
+      const seasonMaxMap = new Map<string, number>();
+      for (const s of options.seasons ?? []) {
+        seasonMaxMap.set(String(s.season_number), s.episode_count);
+      }
+
+      for (const [seasonKey, count] of Object.entries(input.seasonEpisodes)) {
+        if (!Number.isInteger(count) || count < 0) {
+          errors.seasonEpisodes =
+            'Each season episode count must be a whole number of 0 or more.';
+          break;
+        }
+        const maxForSeason = seasonMaxMap.get(seasonKey);
+        if (maxForSeason !== undefined && count > maxForSeason) {
+          errors.seasonEpisodes = `Season ${seasonKey} cannot exceed ${maxForSeason} episodes.`;
+          break;
+        }
+      }
+    }
+
     const ep = input.episodesWatched;
     if (ep === null || !Number.isInteger(ep) || ep < 0) {
       errors.episodesWatched = 'Episodes watched must be 0 or more.';
-    } else if (options.episodeCount !== null && ep > options.episodeCount) {
+    } else if (
+      input.seasonEpisodes == null &&
+      options.episodeCount !== null &&
+      ep > options.episodeCount
+    ) {
       errors.episodesWatched = `Cannot exceed ${options.episodeCount} total episodes.`;
     }
   }

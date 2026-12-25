@@ -211,6 +211,7 @@ export async function upsertWatchLog(payload: {
   review: string | null;
   watched_on: string;
   episodes_watched: number | null;
+  season_episodes: Record<string, number> | null;
   status: WatchStatus;
 }): Promise<LogWithTitle> {
   const { data, error } = await supabase
@@ -230,6 +231,7 @@ export async function updateWatchLogProgress(
   logId: string,
   updates: {
     episodes_watched?: number;
+    season_episodes?: Record<string, number> | null;
     status?: WatchStatus;
   }
 ): Promise<LogWithTitle> {

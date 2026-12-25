@@ -7,6 +7,13 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { formatFriendlyDate } from '../../lib/date';
 import type { LogWithTitle } from '../../lib/logs';
 import { computeSeriesProgress } from '../../lib/progress';
+import {
+  getRealSeasons,
+  incrementNext,
+  mapTotal,
+  summarize,
+  toSeasonMap,
+} from '../../lib/seasons';
 import { tmdbImage } from '../../lib/tmdb';
 import { useSeriesDetails } from '../discovery/hooks';
 import {
@@ -17,7 +24,6 @@ import {
 
 function formatShortAirDate(dateStr: string): string {
   const full = formatFriendlyDate(dateStr);
-  // "28 Dec 2026" -> "28 Dec"
   const parts = full.split(' ');
   return parts.length >= 2 ? `${parts[0]} ${parts[1]}` : full;
 }
@@ -34,29 +40,81 @@ function ContinueWatchingCard({
   const markCompletedMutation = useMarkCompleted();
 
   const details = detailsQuery.data;
-  const progress = computeSeriesProgress(
-    details?.seasons,
+  const realSeasons = getRealSeasons(details?.seasons);
+  const hasSeasons = realSeasons.length > 0;
+
+  const currentMap = hasSeasons
+    ? log.season_episodes ?? toSeasonMap(realSeasons, log.episodes_watched ?? 0)
+    : null;
+
+  const seasonSummary =
+    hasSeasons && currentMap ? summarize(currentMap, realSeasons) : null;
+
+  const fallbackProgress = computeSeriesProgress(
+    null,
     log.episodes_watched,
     details?.number_of_episodes ?? log.title.episode_count
   );
+
+  const watched = seasonSummary
+    ? seasonSummary.watched
+    : fallbackProgress.watched;
+  const total = seasonSummary ? seasonSummary.total : fallbackProgress.total;
+  const percent = seasonSummary
+    ? seasonSummary.percent
+    : fallbackProgress.percent;
+  const currentSeason = seasonSummary
+    ? seasonSummary.currentSeason
+    : fallbackProgress.season;
+  const currentEpisode = seasonSummary
+    ? seasonSummary.currentEpisode
+    : fallbackProgress.episode;
+  const isUpToDate = seasonSummary
+    ? seasonSummary.isUpToDate
+    : fallbackProgress.isUpToDate;
 
   const posterUrl = tmdbImage(log.title.poster_path, 'w185');
   const titleHref = `/title/series/${log.title.tmdb_id}`;
   const isEnded = details?.status === 'Ended';
   const nextAirDate = details?.next_episode_to_air?.air_date ?? null;
 
-  const canIncrement =
-    progress.total === 0 || progress.watched < progress.total;
+  const canIncrement = total === 0 || watched < total;
 
   const handleIncrement = () => {
     if (!canIncrement || incrementMutation.isPending) return;
-    const nextEpisodes = progress.watched + 1;
+
+    if (hasSeasons && currentMap) {
+      const nextMap = incrementNext(currentMap, realSeasons);
+      if (nextMap === currentMap) {
+        onToast('You are up to date');
+        return;
+      }
+      const nextTotal = mapTotal(nextMap);
+      incrementMutation.mutate(
+        {
+          logId: log.id,
+          tmdbId: log.title.tmdb_id,
+          nextEpisodes: nextTotal,
+          nextSeasonEpisodes: nextMap,
+        },
+        {
+          onError: (err) => {
+            onToast(
+              err instanceof Error
+                ? err.message
+                : 'Could not update episode count.'
+            );
+          },
+        }
+      );
+      return;
+    }
 
     incrementMutation.mutate(
       {
         logId: log.id,
         tmdbId: log.title.tmdb_id,
-        nextEpisodes,
+        nextEpisodes: watched + 1,
       },
       {
         onError: (err) => {
@@ -121,30 +179,30 @@ function ContinueWatchingCard({
 
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="font-medium text-teal">
-              S{progress.season} E{progress.episode}
+              S{currentSeason} E{currentEpisode}
             </span>
             <span className="text-muted">
-              {progress.total > 0
-                ? `${progress.watched} of ${progress.total} episodes`
-                : `${progress.watched} episodes`}
+              {total > 0
+                ? `${watched} of ${total} episodes`
+                : `${watched} episodes`}
             </span>
           </div>
 
           <div
             role="progressbar"
             aria-label={`${log.title.name} progress`}
-            aria-valuenow={progress.watched}
+            aria-valuenow={watched}
             aria-valuemin={0}
-            aria-valuemax={progress.total > 0 ? progress.total : undefined}
+            aria-valuemax={total > 0 ? total : undefined}
             className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2"
           >
             <div
               className="h-full rounded-full bg-teal transition-all duration-200 ease-out"
-              style={{ width: `${progress.percent}%` }}
+              style={{ width: `${percent}%` }}
             />
           </div>
 
-          {progress.isUpToDate ? (
+          {isUpToDate ? (
             <p className="text-xs text-teal">You are up to date</p>
           ) : nextAirDate ? (
             <p className="text-xs text-muted">
@@ -155,7 +213,7 @@ function ContinueWatchingCard({
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-        {progress.isUpToDate && isEnded ? (
+        {isUpToDate && isEnded ? (
           <Button
             variant="secondary"
             onClick={handleMarkCompleted}
