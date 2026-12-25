@@ -26,13 +26,22 @@ import {
   useEnsureTitle,
   useMovieDetails,
   useSeriesDetails,
+  useWatchProviders,
+  useWatchRegions,
 } from '../features/discovery/hooks';
+import { WhereToWatch } from '../features/discovery/WhereToWatch';
 import { AddToListModal } from '../features/lists/AddToListModal';
 import { useListsContaining, useMyCollections } from '../features/lists/hooks';
 import { LogSheet } from '../features/logging/LogSheet';
 import { useMyLog, useMyLogKeys } from '../features/logging/hooks';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { formatFriendlyDate } from '../lib/date';
+import {
+  getStoredRegion,
+  groupProviders,
+  isStreamable,
+  setStoredRegion,
+} from '../lib/providers';
 import {
   mapMovieDetailsToTitle,
   mapSeriesDetailsToTitle,
@@ -113,11 +122,18 @@ export function TitleDetailPage() {
   const { message: toastMessage, showToast } = useToast();
   const [logSheetOpen, setLogSheetOpen] = useState(false);
   const [addToListOpen, setAddToListOpen] = useState(false);
+  const [region, setRegion] = useState<string>(() => getStoredRegion());
   const ensureTitleMutation = useEnsureTitle();
   const cachedKeyRef = useRef<string | null>(null);
 
   const movieQuery = useMovieDetails(parsedId, validType && type === 'movie' && validId);
   const seriesQuery = useSeriesDetails(parsedId, validType && type === 'series' && validId);
+  const providersQuery = useWatchProviders(
+    validType ? type : 'movie',
+    parsedId,
+    validType && validId
+  );
+  const regionsQuery = useWatchRegions();
   const myLogQuery = useMyLog(
     validType ? type : 'movie',
     parsedId,
@@ -211,6 +227,13 @@ export function TitleDetailPage() {
   const containingLists = (myCollectionsQuery.data ?? []).filter((c) =>
     listsContainingQuery.collectionIds.has(c.id)
   );
+  const regionProviders = providersQuery.data?.results[region];
+  const titleIsStreamable = isStreamable(groupProviders(regionProviders));
+
+  const handleRegionChange = (nextRegion: string) => {
+    setRegion(nextRegion);
+    setStoredRegion(nextRegion);
+  };
 
   return (
     <div className="space-y-10">
@@ -290,11 +313,14 @@ export function TitleDetailPage() {
               </div>
             </div>
 
-            {genres.length > 0 ? (
+            {genres.length > 0 || titleIsStreamable ? (
               <div className="flex flex-wrap gap-2">
                 {genres.map((genre) => (
                   <Chip key={genre}>{genre}</Chip>
                 ))}
+                {titleIsStreamable ? (
+                  <Chip variant="teal">Streaming</Chip>
+                ) : null}
               </div>
             ) : null}
 
@@ -317,22 +343,7 @@ export function TitleDetailPage() {
             {/* Actions row */}
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <Button onClick={() => setLogSheetOpen(true)}>
-                {containingLists.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted">In lists:</span>
-                {containingLists.map((list) => (
-                  <Link
-                    key={list.id}
-                    to={`/lists/${list.id}`}
-                    className="inline-flex items-center rounded-full border border-border bg-surface-2 px-3 py-1 text-xs font-medium text-text transition-colors duration-150 ease-out hover:border-teal hover:text-teal"
-                  >
-                    {list.name}
-                  </Link>
-                ))}
-              </div>
-            ) : null}
-
-            {existingLog ? (
+                {existingLog ? (
                   <>
                     <Pencil className="h-4 w-4" aria-hidden="true" />
                     Edit log
@@ -410,6 +421,19 @@ export function TitleDetailPage() {
           </div>
         </div>
       </section>
+
+      <WhereToWatch
+        region={region}
+        onRegionChange={handleRegionChange}
+        providersData={providersQuery.data}
+        regionsData={regionsQuery.data}
+        isLoading={providersQuery.isLoading}
+        isError={providersQuery.isError}
+        errorMessage={
+          providersQuery.isError ? providersQuery.error.message : undefined
+        }
+        onRetry={() => void providersQuery.refetch()}
+      />
 
       {/* Series Seasons */}
       {series && series.seasons.length > 0 ? (

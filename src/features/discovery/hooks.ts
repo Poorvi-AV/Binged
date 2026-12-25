@@ -6,11 +6,14 @@ import {
   getMovieDetails,
   getSeriesDetails,
   getTrending,
+  getWatchProviders,
+  getWatchRegions,
   searchMovies,
   searchSeries,
 } from '../../lib/tmdb';
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
+const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
 
 export function useTrendingMovies() {
   return useQuery({
@@ -92,6 +95,27 @@ export function useCachedTitle(type: TitleType, tmdbId: number) {
     queryFn: () => null,
     enabled: false,
     staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+export function useWatchProviders(
+  type: TitleType,
+  tmdbId: number,
+  enabled: boolean
+) {
+  return useQuery({
+    queryKey: ['tmdb', 'providers', type, tmdbId],
+    queryFn: () => getWatchProviders(type, tmdbId),
+    enabled: enabled && Number.isFinite(tmdbId) && tmdbId > 0,
+    staleTime: SIX_HOURS_MS,
+  });
+}
+
+export function useWatchRegions() {
+  return useQuery({
+    queryKey: ['tmdb', 'watchRegions'],
+    queryFn: () => getWatchRegions(),
+    staleTime: SIX_HOURS_MS,
   });
 }
 

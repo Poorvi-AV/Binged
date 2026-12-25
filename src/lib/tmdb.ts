@@ -1,7 +1,7 @@
 const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
 
-export type TmdbImageSize = 'w185' | 'w342' | 'w500' | 'w780';
+export type TmdbImageSize = 'w92' | 'w185' | 'w342' | 'w500' | 'w780';
 
 export type TmdbErrorCode =
   | 'missing_token'
@@ -231,6 +231,49 @@ export function getMovieDetails(tmdbId: number): Promise<TmdbMovieDetails> {
   return tmdbFetch<TmdbMovieDetails>(`/movie/${tmdbId}`, {
     append_to_response: 'credits,videos,recommendations',
   });
+}
+
+export interface TmdbWatchProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path: string | null;
+  display_priority?: number;
+}
+
+export interface TmdbRegionProviders {
+  link?: string;
+  flatrate?: TmdbWatchProvider[];
+  free?: TmdbWatchProvider[];
+  ads?: TmdbWatchProvider[];
+  rent?: TmdbWatchProvider[];
+  buy?: TmdbWatchProvider[];
+}
+
+export interface TmdbWatchProvidersResponse {
+  id: number;
+  results: Record<string, TmdbRegionProviders>;
+}
+
+export interface TmdbWatchRegion {
+  iso_3166_1: string;
+  english_name: string;
+  native_name: string;
+}
+
+export interface TmdbWatchRegionsResponse {
+  results: TmdbWatchRegion[];
+}
+
+export function getWatchProviders(
+  type: 'movie' | 'series',
+  tmdbId: number
+): Promise<TmdbWatchProvidersResponse> {
+  const media = type === 'movie' ? 'movie' : 'tv';
+  return tmdbFetch<TmdbWatchProvidersResponse>(`/${media}/${tmdbId}/watch/providers`);
+}
+
+export function getWatchRegions(): Promise<TmdbWatchRegionsResponse> {
+  return tmdbFetch<TmdbWatchRegionsResponse>('/watch/providers/regions');
 }
 
 export function getSeriesDetails(tmdbId: number): Promise<TmdbSeriesDetails> {

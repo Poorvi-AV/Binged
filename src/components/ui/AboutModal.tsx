@@ -56,6 +56,18 @@ export function AboutModal({ open, onClose }: AboutModalProps) {
             This product uses the TMDB API but is not endorsed or certified by
             TMDB.
           </p>
+          <p className="text-sm text-muted">
+            Streaming data provided by{' '}
+            <a
+              href="https://www.justwatch.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-teal hover:underline"
+            >
+              JustWatch
+            </a>
+            .
+          </p>
         </div>
 
         <div className="flex justify-end">

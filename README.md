@@ -138,3 +138,5 @@ See [docs/DESIGN.md](./docs/DESIGN.md) for full token and layout rules.
 ## Credits
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
+
+Streaming data provided by [JustWatch](https://www.justwatch.com).
